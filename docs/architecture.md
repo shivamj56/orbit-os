@@ -41,12 +41,13 @@ class that does not exist. Until 11 Nov the ids were the Java packages; Orbit Se
 | Part | Files | What it does |
 |---|---|---|
 | Gallery | `GalleryHomeView`, `GalleryArt`, `GallerySound`, `ScrollCue` | One view: a cylinder of app cards, glass drawn with an AGSL shader, a critically damped spring for motion, the recents page below |
-| Boot film | `BootIntro`, `res/raw/boot_intro.mp4` | Once per boot, when the system says it has finished booting; a hard cut into Home, any key skips |
+| Boot film | `BootIntro`, `res/raw/boot_intro.mp4` | Once per boot, when the system says it has finished booting; a hard cut into Home, any key skips. The app stores' build has its own, without the Google TV logo (`src/play/res`) |
 | Greeting | `HomeDays`, `Weather`, `Config` | Time of day, date, weather (Open-Meteo), festival colours to the end of 2027; the name comes from the TV's own settings |
 | Search | `SearchActivity` | Keyboard and voice search; "open YouTube" style commands; results inside YouTube and Prime Video |
 | App opening | `AppOpening`, `AppReturn`, `AppSwitcher` | The card flies into the app while it starts; Home returns you to where you were; holding Home shows recent apps |
 | Recents | `RecentVideos`, `WatchHistory` | What played, read from media sessions and Watch Next, and a way back into it |
 | Screensaver | `AmbientS`, `ClockDream` | The S mark in motion, in the TV's own screensaver slot |
+| Setup on the TV itself | `SelfSetup`, `SetupActivity`, `SetupScene` | The guide of an Orbit Home that came from the TV's app store: what the helper is for, its one switch, the Home button, the phone ([phone/SPEC.md](../phone/SPEC.md), "Without developer mode") |
 
 ### The helper service (`HomeKeyService`)
 
@@ -60,15 +61,17 @@ An accessibility service, so it can take the remote's keys before the system doe
 | Island | `TvIsland`, `IslandEvents` | Notices along the top edge: Bluetooth, battery, network, HDMI, app notifications, codes |
 | Video shelf | `VideoShelf` | Home during a video: the apps rise over the picture while it plays |
 | Memory | `MemoryClear` | "Clear all" closes background apps through Settings, behind a cover |
-| Scenes | `MovieNight`, `CricketScore` | Movie Night dims Home and resumes the newest unfinished film; the cricket score in the Island (needs a free key) |
+| Phone requests | `PhoneDesk`, `KidsGuard`, `KidsLock`, `Look` | Messages, the sleep timer, inputs, the TV's care, Home's look and Kids' time, asked by the phone through `PhonePortal` ([phone/SPEC.md](../phone/SPEC.md)) |
+| Scenes | `MovieNight`, `CricketScore` | Movie Night dims Home and resumes the newest unfinished film; the score of the teams chosen on the phone, in the Island |
 | Phone door | `PhonePortal`, `PortalHttp`, `PortalQr`, `PointerCursor` | HTTP on port 8090 and the pointer on UDP 8091, paired with a code the TV shows |
 | Cloud link | `OrbitCloud` | Firebase over REST and a live stream: commands from Orbit away from home |
 | Help mode | `HelpMode` | About twice a second, a 640 x 360 picture of the screen to the phone while someone helps; a note on the TV says who is watching |
 
 The phone door's routes: `/api/pair`, `/api/askcode`, `/api/state`, `/api/key`, `/api/pointer`, `/api/type`,
 `/api/volume`, `/api/media`, `/api/apps`, `/api/icon`, `/api/launch`, `/api/open`, `/api/sleep`, `/api/help` and
-`/api/screen`. All but `/api/pair` and `/api/askcode` need the token the TV hands out when its code is typed into
-the phone.
+`/api/screen`, and those of `PhoneDesk`: `/api/message`, `/api/timer`, `/api/inputs`, `/api/care`, `/api/look`,
+`/api/wallpaper`, `/api/kids`, `/api/cricket` and `/api/self`. All but `/api/pair` and `/api/askcode` need the token the
+TV hands out when its code is typed into the phone.
 
 ### Settings
 

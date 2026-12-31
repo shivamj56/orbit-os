@@ -76,6 +76,14 @@ If Orbit is useful to you, a ⭐ on this repository helps other TV owners and de
 | **Orbit Setup** | Finds the TV on the Wi-Fi, shows how to turn on its developer options, asks a few plain questions, shows the whole plan, then sets the TV up. Undo puts everything back. |
 | **Try it first** | 15 minutes of Orbit Home on your own TV before setting anything up: nothing is switched off, the TV's own home screen stays its home screen, and the TV goes back to it by itself. Then set Orbit up, or take it off with one tap. |
 | **Remote** | A globe-shaped touchpad that moves a pointer on the TV, the D-pad, volume, sleep, and a keyboard that types straight into the TV's search boxes. |
+| **Share to the TV** | Share a YouTube video or any link to Orbit, and it opens on the TV. On Samsung, LG, Roku and Fire TV too. |
+| **Speak to the TV** | "Volume down", "open YouTube", "bhajan lagao": your phone hears it, Orbit understands it in Hindi, English, Portuguese and Spanish, and app names in any language. |
+| **Remote without opening it** | A tile in Android's notification panel, and a widget on the home screen with volume, mute, play and off. |
+| **Message on the TV** | "Dinner is ready", at the top of whatever is on, from the next room or from another city. |
+| **Kids' time** | Half an hour and then good night, a limit for every day, quiet at night, and apps that ask for your PIN. The TV keeps the clock itself. |
+| **Make Home yours** | Four layouts, your own photo or one of Orbit's skies behind them, and the name the TV greets. |
+| **Look after the TV** | Its memory and storage, one tap to close what was left open, and apps switched off or on again at any time. |
+| **Cricket score** | Choose your teams, and every wicket shows at the top of the TV. |
 | **From anywhere** | Pair once on the Wi-Fi with the code on the TV; link with Google sign-in and an 8-digit code, and the remote works away from home through the cloud. |
 | **Help mode** | See the TV's screen on the phone, menus and apps, and tap it to press buttons for family at home. The TV shows who is watching, and help ends by itself. |
 
@@ -268,6 +276,9 @@ never in a public issue.
 | Hisense and Toshiba with VIDAA, Apple TV, JioTele OS and others | Not yet |
 
 None of the second row's makes lets any app change the home screen or switch apps off, so there Orbit is a remote.
+A few Google TVs switch their own home screen on again at every start (some Acer, Panasonic, Kalley and PRISM+ sets made by
+MOKA), and an Android TV from before Google TV keeps its own in front: Orbit Setup says so before it changes anything, and the
+phone is their remote.
 The research behind this, with sources, is in [docs/every-tv.md](docs/every-tv.md).
 
 ## Tested on
@@ -287,6 +298,8 @@ The goal: anyone can put Orbit OS on their TV without a computer, a terminal or 
 - [x] **Orbit Setup from the phone**: install from the phone on the same Wi-Fi. Pictures show how to turn on
   developer mode; questions with big buttons decide what stays; one tap puts everything back (Orbit 1.3.0).
 - [ ] **Orbit Setup on the TV itself**: the same pictures and questions on the TV, moved with the remote.
+- [ ] **Setup without developer mode**: Orbit Home from the TV's own app store, with a guide on the TV. Built for Orbit 1.8.0;
+  it opens once Orbit Home is published in Google Play ([docs/play-tv.md](docs/play-tv.md)).
 - [ ] **First-run setup on the TV**: your name for the greeting, your email, and a code to pair your phone. No names built in.
 - [ ] **One account on TV and phone**: sign in to Orbit with the same email and pair one or more TVs.
 - [ ] **Any Android TV or Google TV**: a library of TV models that says what each built-in app does and whether it is safe to switch off.

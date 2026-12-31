@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Privacy policy · Orbit OS</title>
-<meta name="description" content="How the Orbit OS app (dev.shiv.orbit) handles your data: what stays on your phone and TV, what goes to Google, and how to delete it.">
+<meta name="description" content="How Orbit, the phone app of Orbit OS for Android and iPhone, handles your data: what stays on your phone and TV, what goes to Google or Apple, and how to delete it.">
 <link rel="icon" href="/favicon-32.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,57 +16,95 @@
   <header class="top"><a href="/"><img src="/icon-180.png" alt=""><span class="brand">Orbit <b>OS</b></span></a></header>
 
   <h1>Privacy policy</h1>
-  <p class="meta">For the Android app <strong>Orbit OS: Smart TV Remote</strong> (package <code>dev.shiv.orbit</code>) and the Orbit apps it puts on your TV. Effective 11 November 2026.</p>
+  <p>Effective 31 December 2026. This covers Orbit, the phone app of Orbit OS (on Android the package <code>dev.shiv.orbit</code>, on iPhone the app <code>dev.shiv.orbit</code>), and Orbit Home, its app for the TV (<code>dev.shiv.orbit.home</code>), and what they do with your data. Orbit is made by one developer, Shivam Anil Jha.</p>
+  <p>This policy is published at <a href="https://shivamj56.github.io/orbit-os-site/privacy.html">https://shivamj56.github.io/orbit-os-site/privacy.html</a>. Orbit links to it from Settings › About, and Orbit Home gives its address where it asks about its helper, and in the Control Center under Orbit.</p>
+  <p>The short version: Orbit keeps what it needs to be your TV's remote on your phone. When you link your TV for use away from home, commands and the TV's replies pass through Google's Firebase. When you make a backup, it goes into your own Google Drive. Orbit has no analytics and no ads, and nothing is sold.</p>
 
-  <div class="note"><p>In short: Orbit has no ads, no analytics and no trackers, and nothing is sold or shared. Most of what Orbit knows stays on your phone and your TV. Signing in with Google is optional; if you do, a small amount of data goes to Google's Firebase so your phone can reach your TV away from home, and your backups go to your own Google Drive. You can delete all of it from the app.</p></div>
-
-  <h2>Who we are</h2>
-  <p>Orbit OS is made by <strong>Shivam Anil Jha</strong>, an independent developer in India. Questions about this policy or your data: <a href="mailto:heyshivm2002@gmail.com">heyshivm2002@gmail.com</a>.</p>
-
-  <h2>What stays on your phone and your TV</h2>
-  <p>These never leave your phone, your TV and your home network, and are not sent to us:</p>
+  <h2>What stays on your phone</h2>
   <ul>
-    <li><strong>Your TV:</strong> its name, its address on your Wi-Fi and the pairing token it gave your phone, encrypted with a key in your phone's Android Keystore.</li>
-    <li><strong>The set-up record.</strong> Before Orbit changes anything on a TV it writes down the change (which preinstalled apps it switched off, the TV's own home screen, its accessibility and screensaver settings, which Orbit apps it installed), with the TV's model, Android version and app list, on the phone and on the TV, so Undo can put everything back.</li>
-    <li><strong>Your TV's app icons</strong>, cached so the remote opens quickly, and <strong>your Orbit settings</strong>.</li>
-    <li><strong>The name your TV greets you with</strong>, stored on the TV.</li>
-    <li><strong>The phone's debugging key.</strong> To set up a TV, Orbit uses the TV's own debugging connection on your home network after you press Allow on the TV. The phone makes its own key; the TV keeps only the public half.</li>
+    <li><strong>Your Google account's name and email address</strong>, when you sign in with Google, or on an iPhone <strong>the name and email address Apple shares</strong> when you sign in with Apple (Apple lets you hide your email behind a private relay address). Firebase Authentication keeps them on the phone so you stay signed in. Orbit shows your email in Settings.</li>
+    <li><strong>Your TV</strong>: its name, its address on your home Wi-Fi, and the pairing token the TV gave this phone. The token is encrypted with a key held in your phone's Android Keystore (on an iPhone, its Keychain).</li>
+    <li><strong>What Orbit Setup changed on each TV it set up</strong>: the undo record (which apps it switched off, the TV's own home screen, its accessibility and screensaver settings, and which of Orbit's apps it installed), the TV's model and Android version, and the list of apps on the TV that setup read. This is what lets Orbit put a TV back.</li>
+    <li><strong>Pictures of your TV's apps</strong> (their icons), kept in the app's cache so the remote opens quickly.</li>
+    <li><strong>Your settings</strong> in Orbit (the feel of the buttons, the volume keys, the pointer speed), whether demo mode is on, the name you put under messages to the TV, and the PIN of Kids' time, so that you need not type it each time.</li>
   </ul>
-  <p>To find your TV, Orbit listens for the TV's own announcement on your Wi-Fi and checks your local network for the TV's port. On your Wi-Fi, button presses, what is playing, app icons and, in Help mode, pictures of the TV's screen go straight between the phone and the TV, and the TV answers only phones paired with it. Android's cloud backup and device-to-device transfer are turned off for Orbit, so none of this is copied to Google's backups or to a new phone.</p>
+  <p>None of this leaves the phone except as described below. Android's cloud backup and device-to-device transfer are switched off for Orbit, so it is not copied to Google's backups or to a new phone.</p>
 
-  <h2>If you sign in with Google (optional)</h2>
-  <p>Signing in lets your phone reach your TV from anywhere and keeps backups in your Google Drive. It uses Google services, under <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google's privacy policy</a>:</p>
-  <div class="table"><table>
-    <tr><th>Data</th><th>Why</th><th>Where and how long</th></tr>
-    <tr><td>Your Google account's email address, name and a user ID</td><td>To sign you in, and so your phone and TV recognise the same account</td><td>Firebase Authentication (Google). Kept until you delete your account.</td></tr>
-    <tr><td>Your TV's name, when it was last online, and its current state (what is playing, the volume, the app list and app icons when the phone asks)</td><td>So the remote works away from home</td><td>Firebase Realtime Database (Google, Singapore). Only your signed-in account can read or write it. The state is replaced as it changes; deleted with your account.</td></tr>
-    <tr><td>Remote commands sent while you are away from home, and the TV's answers</td><td>To pass them between your phone and your TV</td><td>Same database. Each command is deleted once the TV answers, and each answer once the phone reads it.</td></tr>
-    <tr><td>A timestamp every few seconds while Orbit is open away from home</td><td>So the TV knows a phone is watching and sends updates</td><td>Same database, replaced as it updates.</td></tr>
-    <tr><td>Pictures of the TV's screen, only while you have Help mode open (video shows grey or black)</td><td>So you can see the TV's menus from the phone</td><td>Same database, deleted when Help ends. The TV shows a note while someone can see its screen.</td></tr>
-    <tr><td>A short linking code</td><td>To link a TV to your account once</td><td>Same database, deleted as soon as the TV is linked (codes last up to 10 minutes).</td></tr>
-    <tr><td>Backups of your TV's original set-up (about 6 KB each): the undo record, the TV's name, address, model and Android version, its app list and which apps were on, and its own home screen, accessibility and screensaver settings</td><td>So you can put the TV back even if the phone is lost</td><td>Your own Google Drive, in the hidden app folder that only Orbit can open. We cannot see it. Kept until you delete the backup or your account.</td></tr>
-  </table></div>
-  <p>All traffic to Google and Firebase is encrypted (HTTPS). Orbit asks Google only for your basic profile and for its own hidden folder in your Drive; it cannot see your other Drive files.</p>
+  <h2>On your home Wi-Fi</h2>
+  <p>To find your TV, Orbit listens for the TV's own announcements on your Wi-Fi and checks the addresses of your local network for the ports that TVs answer on. It then talks to the TV directly over your home network: the buttons you press, what is playing, app pictures, and in Help mode pictures of the TV's screen. This stays inside your home network and is not stored anywhere else. It is plain HTTP inside your network; the TV only answers phones that are paired with it.</p>
+  <p>What you choose for your TV is kept on the TV itself: a message until it was shown, the photo behind Home, the name it greets, the teams for the cricket score, and for Kids' time the limits, the minutes watched today and the PIN (as a hash).</p>
+  <p><strong>A photo for your TV's home screen</strong>: your phone's own picker shows your pictures and gives Orbit only the one you choose. Orbit makes it smaller, leaves out where and with what it was taken, and sends it straight to your TV over your Wi-Fi. It never goes through a server, also when you use Orbit from anywhere.</p>
+  <p>When Orbit Setup puts Orbit OS on a TV, the phone uses the TV's own debugging connection (after you press Allow on the TV). It reads the TV's list of apps and model, and sends the setup files; the TV keeps its own copy of the undo record.</p>
 
-  <h2>What we do not do</h2>
+  <h2>Orbit Home, the app on your TV</h2>
+  <p>Orbit Home is the part of Orbit OS that runs on a Google TV or Android TV. Orbit Setup puts it there from your phone, or you install it from the TV's own app store.</p>
   <ul>
-    <li>No advertising, no advertising ID, no analytics or crash-reporting SDKs.</li>
-    <li>We do not sell, rent or share your data with anyone. Google processes the data above only to provide its services to the app.</li>
-    <li>Orbit does not read your contacts, messages, photos, location, microphone or camera.</li>
+    <li><strong>Its helper is an Android accessibility service.</strong> It runs only once you have agreed to it: on the TV, where the app first says what it does and you then switch it on in the TV's Settings, or in Orbit Setup's plan on your phone. The helper sees which buttons you press on the remote, which app is open, and the buttons and text boxes on the screen, so that Home opens Orbit and the phones you pair can press, point and type. It opens Orbit when the TV's own home screen comes up, keeps each app at the volume you gave it, covers the screen when Kids' time is over, puts the TV to sleep when your timer ends, closes apps when you press Clear all, and takes pictures of the screen for the recent apps, for Orbit's own panels and, while Help is open on your phone, for that phone. The TV never saves these pictures.</li>
+    <li><strong>Notification access</strong> is a second switch, and your choice. With it your phone can show what is playing, and the TV your apps' notifications. The notifications stay on the TV. So does the list of what played lately, which takes you back to it.</li>
+    <li><strong>What leaves the TV</strong>: what the phones you paired ask for (above, and through Firebase below). When you open the lyrics of a song, its title and artist go to LRCLIB (<code>lrclib.net</code>), which finds the words. For the weather the TV asks Open-Meteo (<code>open-meteo.com</code>) about the city you set, or, on a TV that was set up from a phone, about the last place that TV knows of itself, both rounded to about a kilometre. An Orbit Home from the TV's app store never uses the TV's place. Pictures of films you did not finish come from the addresses that your TV's own apps give for them.</li>
+  </ul>
+  <p>To take it off, use Settings › Take Orbit off this TV or Undo Orbit OS on this TV in the phone app, or uninstall Orbit OS in the TV's Settings, under Apps. What it kept on the TV goes with it.</p>
+
+  <h2>Speaking to your TV</h2>
+  <p>When you tap the microphone, your phone turns what you say into words, with the speech recognition it already has: on Android in its own window (Google's on most phones), on an iPhone Apple's, after asking you for the microphone and for speech recognition. That service may send the sound to its maker, under its own terms. Orbit does not get or keep the sound on Android, and never keeps it on an iPhone. It reads the words on your phone, does what they say, and forgets them; words that are no command go to your TV as a search.</p>
+
+  <h2>The cricket score</h2>
+  <p>If you choose a team, your TV reads the live scores from ESPNcricinfo's public feed (<code>static.cricinfo.com</code>). Like any website, that server sees your home's internet address. Orbit sends it nothing else, not even which team you chose. Without a team, it reads them only while you look at the matches on your phone.</p>
+
+  <h2>Through Firebase, while your TV is linked</h2>
+  <p>If you sign in (with Google, or on an iPhone with Apple too) and link your TV, so that Orbit works away from home, the phone and the TV talk through Google's Firebase Realtime Database (in Singapore). Under your account, and readable and writable only by your account:</p>
+  <ul>
+    <li><strong>Commands and replies</strong>: each button press, message or request on its way to the TV, and the TV's answer. The TV deletes a command once it has answered it, and the phone deletes the answer once it has read it.</li>
+    <li><strong>Your TV's name, when it was last online, and what it is doing</strong> (the app in front, what is playing and the volume), so the remote can show it.</li>
+    <li><strong>That the phone is watching</strong>: a timestamp every few seconds while Orbit is open and using this way.</li>
+    <li><strong>Help mode's screen pictures</strong>: while you have Help open, the TV sends pictures of its screen (menus and apps; video shows grey or black). They are deleted when help ends. While help is on, the TV shows a note at the top of its screen saying that someone can see it.</li>
+  </ul>
+  <p>Linking uses a short code the TV shows: the phone writes a Google sign-in token (or Apple's, for an Apple account) to that code once, and the TV deletes the code when it has used it. Unlinking the TV in Settings removes its link.</p>
+  <p>Firebase is a Google service; Google processes this data for Orbit under Google's terms.</p>
+
+  <h2>When you sign in with Google</h2>
+  <p>Google's own sign-in part does the signing in, under Google's privacy policy (<a href="https://policies.google.com/privacy">https://policies.google.com/privacy</a>). By Google's own account it may collect, besides the name, email address and id of the Google account you choose: a phone number, an identifier for the phone, how the sign-in is used, and the phone's IP address, which tells roughly where a phone is and helps against fraud. Orbit gets only the name, the email address and the account's id. On an iPhone you can sign in with Apple instead, and on your home Wi-Fi Orbit works without signing in at all.</p>
+
+  <h2>In your Google Drive</h2>
+  <p>If you make a backup (at the end of Orbit Setup, or in Settings › This TV › Back up), Orbit saves one small file (about 6 KB) in your own Google Drive, in the hidden app folder that only Orbit can see (Google calls it <code>appDataFolder</code>). Orbit asks Google for access to that folder only (<code>drive.appdata</code>); it cannot see or change anything else in your Drive. A backup holds the undo record, your TV's name, address, model and Android version, the date, the list of apps on the TV and which were switched on, and the TV's own home screen, accessibility and screensaver settings. Settings › Backups lists your backups, can put a TV back from one, and can delete them. The backup counts towards your Google storage like any file. With an Apple account, Google's own sheet asks the first time which Google account's Drive keeps your backups.</p>
+
+  <h2>What Orbit does not do</h2>
+  <ul>
+    <li>No analytics, no crash reporting service, no advertising, and no tracking of any kind. (What Google's sign-in part notes for Google is above.)</li>
+    <li>Your data is never sold, rented or shared with anyone for marketing.</li>
+    <li>On your phone Orbit does not use your location, contacts or camera. (A TV's own place, for the weather, is above.) The microphone is used only while you speak to your TV (above).</li>
   </ul>
 
-  <h2 id="delete">Deleting your account and data</h2>
+  <h2 id="delete">Delete your data</h2>
+
+  <h3>Deleting your account and data</h3>
+  <p>In the app: open <strong>Settings</strong>, go to <strong>Your account</strong> (called <strong>From anywhere</strong> where Orbit reaches the TV away from home), and tap <strong>Delete my Orbit account</strong>. The next screen says exactly what goes. With <strong>Also delete my TV backups from Google Drive</strong> left on, Orbit:</p>
   <ol>
-    <li>In the app, open <strong>Settings › From anywhere</strong> and tap <strong>Delete my Orbit account</strong>. With <strong>Also delete my TV backups from Google Drive</strong> left on, Orbit deletes your backups, unlinks your TV and deletes everything its cloud keeps under your account, deletes your Orbit account, removes its access to your Google account and signs you out. Nothing changes on your TV.</li>
-    <li>Or email <a href="mailto:heyshivm2002@gmail.com">heyshivm2002@gmail.com</a> from your account's address with the subject "Delete my Orbit account". We delete everything within 30 days and reply when it is done.</li>
+    <li>deletes every Orbit backup in your Google Drive;</li>
+    <li>asks your linked TV to unlink, then deletes everything Orbit's cloud keeps under your account (the TV's link and name, what it last said, commands on their way, and Help mode's pictures);</li>
+    <li>deletes your Orbit account from Firebase Authentication (Google may ask you to choose your account again first; for an Apple account, Apple asks you to confirm, and Orbit asks Apple to stop Sign in with Apple for Orbit);</li>
+    <li>removes Orbit's access to your Google account, and signs you out.</li>
   </ol>
-  <p>Smaller steps: <strong>Settings › Forget this TV</strong> removes the saved TV from the phone; <strong>Settings › From anywhere › Unlink TV</strong> removes the link; <strong>Settings › Backups</strong> deletes backups one by one; uninstalling Orbit removes everything it keeps on the phone. You can remove Orbit's access to your Google account at <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">myaccount.google.com/permissions</a>. To put a TV back as it was, use <strong>Settings › Undo Orbit OS on this TV</strong>. See <a href="/delete-account.html">Delete your Orbit account</a>.</p>
+  <p>Nothing on your TV changes: Orbit OS stays on it and keeps working on your home Wi-Fi.</p>
+  <p>Or email the developer at <a href="mailto:heyshivm2002@gmail.com">heyshivm2002@gmail.com</a> from the account's address; we delete within 30 days. The same steps are on the web at <a href="https://shivamj56.github.io/orbit-os-site/delete-account.html">https://shivamj56.github.io/orbit-os-site/delete-account.html</a>.</p>
+
+  <h3>Other data</h3>
+  <ul>
+    <li><strong>On the phone</strong>: Settings › Forget this TV removes the saved TV and its pairing token. Uninstalling Orbit removes everything Orbit keeps on the phone, with one exception: an iPhone itself keeps an app's Keychain (the saved TV and its token, the sign-in, and the keys a TV knows the phone by) for when the app is installed again. To leave nothing there, forget the TV and sign out before you delete Orbit.</li>
+    <li><strong>The link to your TV</strong>: Settings › From anywhere › Unlink TV.</li>
+    <li><strong>Backups one by one</strong>: Settings › Backups, then the bin next to a backup. You can also delete all of Orbit's hidden data from Google Drive on the web: Settings › Manage apps, then Options next to Orbit, then Delete hidden app data.</li>
+    <li><strong>Access to your Google account</strong>: you can remove Orbit at any time at myaccount.google.com › Security › Your connections to third-party apps and services. <strong>Sign in with Apple</strong>: on an iPhone, Settings › your name › Sign in with Apple › Orbit › Stop Using Apple ID.</li>
+    <li><strong>On the TV</strong>: Settings › Undo Orbit OS on this TV puts the TV back the way it was and takes Orbit's apps off it. On a TV that was set up from its own app store, Settings › Take Orbit off this TV does it.</li>
+  </ul>
 
   <h2>Children</h2>
-  <p>Orbit is a tool for adults setting up their own TV. It is not meant for children under 13, and we do not knowingly collect data from them.</p>
+  <p>Orbit is a remote for a family's TV and is not directed at children under 13. It does not knowingly collect data about children. Kids' time, which limits how long the TV is watched, counts minutes on the TV itself, for whoever watches; nothing about it leaves your TV and your phones.</p>
 
   <h2>Changes</h2>
-  <p>If this policy changes, the new version will be posted on this page with a new date. A change that collects new kinds of data will also be shown in the app before it applies.</p>
+  <p>If this policy changes, the new version is published here with a new date, and Orbit's release notes say so.</p>
+
+  <h2>Contact</h2>
+  <p>Questions, or anything that looks wrong: open an issue at <a href="https://github.com/shivamj56/orbit-os-site/issues">https://github.com/shivamj56/orbit-os-site/issues</a> (Settings › About › Report a problem). For deleting your account and data you can also email <a href="mailto:heyshivm2002@gmail.com">heyshivm2002@gmail.com</a>.</p>
 
   <footer>Orbit OS by Shivam Anil Jha · <a href="/">Home</a> · <a href="/delete-account.html">Delete your account</a> · <a href="https://github.com/shivamj56/orbit-os/issues">Report a problem</a></footer>
 </div>

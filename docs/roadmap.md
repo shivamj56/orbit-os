@@ -61,8 +61,14 @@ from the TV and picks the matching entry, or the closest one with only the safe 
   setting it up").
 - [x] Brazilian Portuguese for the phone app and the TV ([#3](https://github.com/shivamj56/orbit-os/issues/3)), and
   every other language Android offers: 80 in all ([tools/i18n](../tools/i18n/README.md)).
+- [ ] Set a TV up without developer mode: Orbit Home from the TV's own app store. Built in Orbit 1.8.0
+  ([phone/SPEC.md](../phone/SPEC.md), "Without developer mode"); it opens once Orbit Home is in Google Play
+  ([play-tv.md](play-tv.md)).
 - [ ] Native speakers to check the translations, most of which were first made with an AI model.
-- [ ] More than one home-screen layout, and your own wallpaper ([#3](https://github.com/shivamj56/orbit-os/issues/3)).
+- [x] More than one home-screen layout, and your own wallpaper ([#3](https://github.com/shivamj56/orbit-os/issues/3)):
+  four layouts, and a photo from the phone ([phone/SPEC.md](../phone/SPEC.md), "Home's look").
+- [x] Switch apps off or on, close the apps left open, and see the TV's memory, from the phone at any time
+  ([#3](https://github.com/shivamj56/orbit-os/issues/3); "The TV's care").
 - [x] The phone finds the TV again when the router gives it a new address
   ([#3](https://github.com/shivamj56/orbit-os/issues/3)).
 - [x] A step-by-step guide to the phone remote, in English and Portuguese ([docs/guides](guides/phone-remote.md)).

@@ -26,8 +26,8 @@ below are under the GPL too; the parts themselves keep their own licences.
 These parts are Copyright (c) 2026 Gathin and are used under the MIT licence below, whose notice is kept here as it
 requires:
 
-- the TV tools in `tools/` and their tests in `tests/` (except `tests/test_orbit_setup_script.py`, which was written
-  for Orbit OS);
+- the TV tools in `tools/` and their tests in `tests/` (except `tests/test_orbit_setup_script.py` and
+  `tests/test_versions.py`, which were written for Orbit OS);
 - `launcher/build-and-install.sh` and `launcher/build-and-install.ps1`;
 - the launcher code that Orbit Home started from in `launcher/app`, including its translations.
 

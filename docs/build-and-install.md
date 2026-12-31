@@ -24,6 +24,10 @@ The apps land in `launcher/app/build/outputs/apk/release/` and `launcher/livetv/
 > only over an app signed with the same key, so build every update with the same `ANDROID_USER_HOME` and keep a
 > copy of its key. Without it, an update means uninstalling Orbit Home and setting the TV up again.
 
+For Google Play there is a build of its own, `./gradlew :app:bundlePlay`: the same app, signed with the phone app's upload
+key and without what only a TV set up over ADB uses. It cannot go over the build above on a TV, nor the other way round
+([play-tv.md](play-tv.md)).
+
 Orbit Home is `dev.shiv.orbit.home` and Orbit Live TV `dev.shiv.orbit.live`. Builds before 11 Nov used
 `com.gathin.tvhome` and `com.gathin.livetv`; Android treats those as other apps, so the steps below put the new ones
 beside them. Orbit Setup's `install` moves such a TV over and removes the earlier apps
@@ -37,6 +41,8 @@ cd ../app && tool/sync_ui.sh                     # copies it into the app
 flutter build apk --release --target-platform android-arm,android-arm64
 ```
 
+The iPhone app is built on a Mac with Xcode: [ios.md](ios.md).
+
 A release build is signed with `phone/app/android/app/orbit-release.jks` and the passwords in
 `phone/app/android/key.properties`. Neither is in git; keep a copy of both. Tests: `flutter test` in `phone/app`.
 
@@ -47,7 +53,9 @@ Orbit works on the Wi-Fi without any of this. To use it away from home:
 1. Create a Firebase project. Turn on Google and Anonymous sign-in, and a Realtime Database.
 2. Publish `phone/firebase/database.rules.json` as the database's rules.
 3. Register the Android app (`dev.shiv.orbit`) with your release key's SHA-1, then save the project's settings as
-   `phone/firebase/config.json` and `phone/app/android/app/google-services.json` (both kept out of git).
+   `phone/firebase/config.json` and `phone/app/android/app/google-services.json` (both kept out of git). For the
+   iPhone, also register the iOS app `dev.shiv.orbit`, turn on Apple sign-in, and put its `GoogleService-Info.plist` in
+   place with `phone/app/tool/ios_firebase.sh` ([ios.md](ios.md)).
 4. Put the web API key and the database address in the TV's theme as `orbit_api_key` and `orbit_database_url`.
 
 ## Put it on a TV
