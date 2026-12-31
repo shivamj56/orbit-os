@@ -51,12 +51,17 @@ export class MockScreen {
   private readonly g: CanvasRenderingContext2D;
 
   constructor(
-    private readonly apps: ScreenApp[],
+    /** The TV's apps, asked each time: an iPhone's pretend TV has one less (mock.ts, mockLiveTv). */
+    private readonly appsNow: () => ScreenApp[],
     private readonly settings: string[],
   ) {
     this.canvas.width = 640;
     this.canvas.height = 360;
     this.g = this.canvas.getContext("2d")!;
+  }
+
+  private get apps() {
+    return this.appsNow();
   }
 
   apply(e: MockEvent) {

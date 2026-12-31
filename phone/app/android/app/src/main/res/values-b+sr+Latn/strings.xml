@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="quick_widget">Jačina i isključivanje zvuka, reprodukcija i spavanje, bez otvaranja Orbit-a</string>
+    <string name="quick_open">Otvori daljinski upravljač</string>
+    <string name="quick_choose">Izaberite svoj televizor u Orbit-u</string>
+    <string name="quick_no_tv">Otvorite Orbit da ponovo uparite televizor</string>
+    <string name="quick_away">Televizor ne odgovara</string>
+    <string name="quick_cannot">Ovaj televizor to ne može</string>
+    <string name="volume_down">Utišaj</string>
+    <string name="mute">Isključi zvuk</string>
+    <string name="volume_up">Pojačaj</string>
+    <string name="play">Pusti ili pauziraj</string>
+    <string name="sleep">Spavanje</string>
+</resources>

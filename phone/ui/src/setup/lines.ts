@@ -194,6 +194,39 @@ export function switchRows(run: Run, to: HomeChoice): Row[] {
   return rowsFrom(SWITCH_ROWS, switchWords(to), run);
 }
 
+// ---- the TV's apps, later on (orbit-setup.sh apps) ----
+
+const APPS_ROWS: RowSpec[] = [
+  { key: "enable", ids: ["enable"], main: "enable" },
+  { key: "disable", ids: ["disable"], main: "disable" },
+];
+
+/** What `orbit-setup.sh apps` has said so far: a row for the apps that go on, one for those that go off. */
+export function appsRows(run: Run, on: number, off: number): Row[] {
+  const words = { enable: undoWords(run).enable, disable: installWords(off, run).disable };
+  return rowsFrom(APPS_ROWS, words, run).filter((r) => (r.key === "enable" ? on > 0 : r.key === "disable" ? off > 0 : true));
+}
+
+// ---- a newer Orbit on a TV that is set up (orbit-setup.sh update) ----
+
+const UPDATE_ROWS: RowSpec[] = [
+  { key: "home", ids: ["check", "home"], main: "home" },
+  { key: "helper", ids: ["helper"], main: "helper" },
+  { key: "live", ids: ["live"], main: "live" },
+];
+
+/** What `orbit-setup.sh update` has said so far. `live`: this app brings Orbit Live TV. */
+export function updateRows(run: Run, live = true): Row[] {
+  const { check, helper } = installWords(0, run);
+  const words = {
+    check,
+    home: { doing: t("Updating Orbit Home"), done: t("Updated Orbit Home"), fail: t("Orbit Home did not install") },
+    helper: { ...helper, skip: t("The remote helper stays off, as it was") },
+    live: { doing: t("Updating Orbit Live TV"), done: t("Updated Orbit Live TV"), skip: t("Orbit Live TV is not on this TV"), fail: t("Orbit Live TV did not install") },
+  };
+  return withLive(rowsFrom(UPDATE_ROWS, words, run), live);
+}
+
 // ---- trying Orbit for 15 minutes (orbit-setup.sh trial, and orbit-undo.sh to take it off again) ----
 
 const TRIAL_WORDS: Record<string, StepWords> = {
@@ -280,10 +313,16 @@ function rowsFrom(specs: RowSpec[], words: Record<string, StepWords>, run: Run):
   });
 }
 
-/** The Installing screen's list, from what orbit-setup.sh has said so far. */
-export function installRows(run: Run, disableCount: number): Row[] {
-  return rowsFrom(INSTALL_ROWS, installWords(disableCount, run), run);
+/**
+ * The Installing screen's list, from what orbit-setup.sh has said so far. `live`: this app brings Orbit Live TV. `door`: the
+ * TV opens one for this phone (not before Android 13): else the phone's token waits there for nothing, and no row says "paired".
+ */
+export function installRows(run: Run, disableCount: number, live = true, door = true): Row[] {
+  return withLive(rowsFrom(INSTALL_ROWS, installWords(disableCount, run), run), live).filter((r) => door || r.key !== "pair");
 }
+
+/** An app that does not carry Orbit Live TV says nothing about it: the script only skips that step. */
+const withLive = (rows: Row[], live: boolean) => (live ? rows : rows.filter((r) => r.key !== "live"));
 
 /** The Undo screen's list, from what orbit-undo.sh has said so far. */
 export function undoRows(run: Run): Row[] {
@@ -293,7 +332,7 @@ export function undoRows(run: Run): Row[] {
 /** The plain words for the step that stopped a run (or the run's own last word). */
 export function whatStopped(
   run: Run,
-  kind: "install" | "undo" | "switch" | "trial" | "untrial",
+  kind: "install" | "undo" | "switch" | "trial" | "untrial" | "apps" | "update",
   disableCount = 0,
   to: HomeChoice = "stock",
 ): { text: string; detail?: string } {
@@ -306,19 +345,27 @@ export function whatStopped(
           ? trialRows(run)
           : kind === "untrial"
             ? untrialRows(run)
-            : switchRows(run, to);
+            : kind === "apps"
+              ? appsRows(run, 1, disableCount)
+              : kind === "update"
+                ? updateRows(run)
+                : switchRows(run, to);
   const row = rows.find((r) => r.state === "fail");
   if (row) return { text: row.text, detail: row.detail ?? (run.done?.text && run.done.text !== row.text ? run.done.text : undefined) };
   if (run.done?.text) return { text: run.done.text };
   // A script from before `switch` answers with its usage line and stops.
   if (kind === "switch" && run.log.some((l) => /\busage:/.test(l))) return { text: t("This copy of Orbit Setup cannot switch the home screen") };
   if (kind === "trial" && run.log.some((l) => /\busage:/.test(l))) return { text: t("This copy of Orbit Setup cannot run a trial") };
+  if (kind === "update" && run.log.some((l) => /\busage:/.test(l))) return { text: t("This copy of Orbit Setup cannot update a TV") };
+  if (kind === "apps" && run.log.some((l) => /\busage:/.test(l))) return { text: t("This copy of Orbit Setup cannot switch apps") };
   const stopped: Record<typeof kind, string> = {
     install: t("The setup stopped before it finished"),
     undo: t("Undo stopped before it finished"),
     switch: t("The switch stopped before it finished"),
     trial: t("The trial stopped before it started"),
     untrial: t("Taking Orbit off stopped before it finished"),
+    apps: t("The change stopped before it finished"),
+    update: t("The update stopped before it finished"),
   };
   return { text: stopped[kind] };
 }

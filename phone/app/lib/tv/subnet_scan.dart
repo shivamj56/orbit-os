@@ -13,13 +13,16 @@ import 'tv_client.dart';
 class LocalNetwork {
   const LocalNetwork._();
 
-  /// Interface names that are never the home Wi-Fi: mobile data, VPNs, tethering over USB, Wi-Fi Direct.
-  static final RegExp _notHome = RegExp(r'^(rmnet|ccmni|pdp|v4-|clat|seth|wwan|tun|ppp|ipsec|dummy|rndis|usb|p2p|lo)');
+  /// Interface names that are never the home Wi-Fi: mobile data, VPNs, tethering over USB, Wi-Fi Direct (on an iPhone:
+  /// pdp_ip, utun, and AirDrop's awdl and llw).
+  static final RegExp _notHome = RegExp(
+    r'^(rmnet|ccmni|pdp|v4-|clat|seth|wwan|u?tun|ppp|ipsec|dummy|rndis|usb|p2p|awdl|llw|lo)',
+  );
 
   /// The phone's IPv4 address on the home network, or null when it has none (not on Wi-Fi).
   ///
-  /// Prefers `wlan*`, then wired `eth*`, then the phone's own hotspot (`swlan*`, `ap*`, `softap*`), and only ever a
-  /// private address (10/8, 172.16/12, 192.168/16): a carrier's address on mobile data is never scanned.
+  /// Prefers `wlan*` (`en0` on an iPhone), then wired `eth*`, then the phone's own hotspot (`swlan*`, `ap*`, `softap*`;
+  /// `bridge*` on an iPhone), and only ever a private address (10/8, 172.16/12, 192.168/16): a carrier's address on mobile data is never scanned.
   static Future<InternetAddress?> wifiAddress() async {
     final List<NetworkInterface> interfaces;
     try {
@@ -32,11 +35,11 @@ class LocalNetwork {
     for (final interface in interfaces) {
       final name = interface.name.toLowerCase();
       if (_notHome.hasMatch(name)) continue;
-      final rank = name.startsWith('wlan')
+      final rank = name.startsWith('wlan') || name == 'en0'
           ? 0
           : name.startsWith('eth')
           ? 1
-          : (name.startsWith('swlan') || name.startsWith('ap') || name.startsWith('softap'))
+          : name.startsWith(RegExp('swlan|ap|softap|bridge'))
           ? 2
           : 3;
       for (final address in interface.addresses) {

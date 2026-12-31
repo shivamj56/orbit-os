@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="quick_widget">صدا، بی‌صدا، پخش و خواب بدون باز کردن Orbit</string>
+    <string name="quick_open">باز کردن کنترل</string>
+    <string name="quick_choose">تلویزیونتان را در Orbit انتخاب کنید</string>
+    <string name="quick_no_tv">برای جفت کردن دوبارهٔ تلویزیون، Orbit را باز کنید</string>
+    <string name="quick_away">تلویزیون پاسخ نمی‌دهد</string>
+    <string name="quick_cannot">این تلویزیون نمی‌تواند این کار را انجام دهد</string>
+    <string name="volume_down">کم کردن صدا</string>
+    <string name="mute">بی‌صدا</string>
+    <string name="volume_up">زیاد کردن صدا</string>
+    <string name="play">پخش یا توقف</string>
+    <string name="sleep">خواب</string>
+</resources>

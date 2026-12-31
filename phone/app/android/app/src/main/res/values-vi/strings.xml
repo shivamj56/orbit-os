@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="quick_widget">Âm lượng, tắt tiếng, phát và ngủ mà không cần mở Orbit</string>
+    <string name="quick_open">Mở điều khiển</string>
+    <string name="quick_choose">Chọn TV của bạn trong Orbit</string>
+    <string name="quick_no_tv">Mở Orbit để ghép nối lại với TV</string>
+    <string name="quick_away">TV không phản hồi</string>
+    <string name="quick_cannot">TV này không làm được việc đó</string>
+    <string name="volume_down">Giảm âm lượng</string>
+    <string name="mute">Tắt tiếng</string>
+    <string name="volume_up">Tăng âm lượng</string>
+    <string name="play">Phát hoặc tạm dừng</string>
+    <string name="sleep">Ngủ</string>
+</resources>

@@ -1,6 +1,8 @@
 /// The real drivers and the real search, for the app (tests give DirectLink their own).
 library;
 
+import 'dart:io' show Platform;
+
 import '../../setup/setup_host.dart' show PlatformAdbCrypto;
 import 'android_tv.dart';
 import 'brand.dart';
@@ -23,5 +25,6 @@ BrandTv makeBrandTv(DirectTv tv, String? secret) => switch (tv.kind) {
   TvKind.firetv => FireTv(address: tv.address, crypto: const PlatformAdbCrypto(), port: tv.effectivePort),
 };
 
-/// The search on the phone: SSDP over the Wi-Fi and Android's NsdManager.
-BrandFinder makeBrandFinder() => BrandDiscovery(ssdp: UdpSsdpSearch(), nsd: PluginMultiNsdBrowser());
+/// The search on the phone: SSDP over the Wi-Fi and Android's NsdManager, or what an iPhone may do instead.
+BrandFinder makeBrandFinder() =>
+    Platform.isIOS ? BrandDiscovery.iPhone() : BrandDiscovery(ssdp: UdpSsdpSearch(), nsd: PluginMultiNsdBrowser());

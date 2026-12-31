@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="quick_widget">Orbit کھولے بغیر آواز، خاموشی، پلے اور نیند</string>
+    <string name="quick_open">ریموٹ کھولیں</string>
+    <string name="quick_choose">Orbit میں اپنا ٹی وی منتخب کریں</string>
+    <string name="quick_no_tv">ٹی وی کو دوبارہ جوڑنے کے لیے Orbit کھولیں</string>
+    <string name="quick_away">ٹی وی جواب نہیں دے رہا</string>
+    <string name="quick_cannot">یہ ٹی وی ایسا نہیں کر سکتا</string>
+    <string name="volume_down">آواز کم کریں</string>
+    <string name="mute">خاموش کریں</string>
+    <string name="volume_up">آواز بڑھائیں</string>
+    <string name="play">چلائیں یا روکیں</string>
+    <string name="sleep">نیند</string>
+</resources>

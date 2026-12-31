@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="quick_widget">Orbit ሳይከፍቱ ድምፅ፣ ድምፅ መዝጋት፣ ማጫወት እና እንቅልፍ</string>
+    <string name="quick_open">ሪሞቱን ክፈት</string>
+    <string name="quick_choose">ቲቪዎን በ Orbit ውስጥ ይምረጡ</string>
+    <string name="quick_no_tv">ቲቪውን እንደገና ለማጣመር Orbit ን ይክፈቱ</string>
+    <string name="quick_away">ቲቪው ምላሽ አይሰጥም</string>
+    <string name="quick_cannot">ይህ ቲቪ ያንን ማድረግ አይችልም</string>
+    <string name="volume_down">ድምፅ ቀንስ</string>
+    <string name="mute">ድምፅ ዝጋ</string>
+    <string name="volume_up">ድምፅ ጨምር</string>
+    <string name="play">አጫውት ወይም ባለበት አቁም</string>
+    <string name="sleep">እንቅልፍ</string>
+</resources>

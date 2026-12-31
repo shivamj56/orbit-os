@@ -10,8 +10,10 @@ import '../app/review_prompt.dart';
 import '../cloud/drive.dart';
 import '../native/native_host.dart';
 import '../setup/setup_host.dart';
+import '../setup/store_check.dart';
 import '../tv/brands/brand.dart';
 import '../tv/icon_cache.dart';
+import '../tv/links.dart';
 import '../tv/models.dart';
 import '../tv/remote.dart';
 import 'event_queue.dart';
@@ -38,16 +40,23 @@ class OrbitBridge {
     this.review,
     Future<String> Function(String key)? loadAsset,
     Future<Uint8List> Function(String key)? loadBytes,
+    Future<bool> Function()? storeHasOrbit,
   })  : setup = setup ?? const _NoSetup(),
         _loadAsset = loadAsset ?? rootBundle.loadString,
-        _loadBytes = loadBytes ?? _bundleBytes {
+        _loadBytes = loadBytes ?? _bundleBytes,
+        _storeHasOrbit = storeHasOrbit ?? StoreCheck().there {
     _events = EventQueue(_send);
-    remote.onStatus = (status) => _events.push('status', status.toJson());
+    remote.onStatus = (status) {
+      _events.push('status', status.toJson());
+      _tellQuick(status);
+    };
     remote.onTvState = (state) => _events.push('tvstate', state);
     remote.onConnectedChanged = (_) => _applyVolumeKeys();
     remote.onAccount = (account) => _events.push('account', account);
     remote.help.onFrame = (frame) => _events.push('screen', frame);
     native.onVolumeKey = _onVolumeKey;
+    native.onShared = () => unawaited(_takeShared());
+    native.onHearing = (words, level) => _events.push('hearing', {'words': words, 'level': level});
     this.setup
       ..onAuthWaiting = (() => _events.push('setupAuth', {'state': 'waiting'}))
       ..onLine = ((line) => _events.push('setupLine', {'line': line}));
@@ -77,6 +86,9 @@ class OrbitBridge {
   /// Reads one of the app's assets as bytes: the bundled TV apps (assets/setup/, phone/SPEC.md "Orbit Setup").
   final Future<Uint8List> Function(String key) _loadBytes;
 
+  /// Orbit Home is in the TVs' app store ([StoreCheck]).
+  final Future<bool> Function() _storeHasOrbit;
+
   static Future<Uint8List> _bundleBytes(String key) async {
     final data = await rootBundle.load(key);
     return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
@@ -86,7 +98,9 @@ class OrbitBridge {
   void Function()? onIntro;
 
   /// Ops the phone answers itself even in demo mode; every other op is about the real TV, and is refused meanwhile.
-  static const Set<String> phoneOps = {'demo', 'intro', 'haptic', 'keepAwake', 'openUrl', 'language'};
+  static const Set<String> phoneOps = {'demo', 'intro', 'haptic', 'keepAwake', 'openUrl', 'language', 'phone', 'quickAdd', 'listen',
+    'stopListening', 'pickPhoto', 'storeHasOrbit', //
+  };
 
   /// A language file's name: a plain BCP 47 tag ("hi", "pt-BR", "sr-Latn", "es-419"), never a path.
   static final RegExp languageTag = RegExp(r'^[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}$');
@@ -178,6 +192,8 @@ class OrbitBridge {
     if (remote.directActive && directOps.contains(op)) return _direct(op, a);
     switch (op) {
       case 'hello':
+        // Orbit may have been started by a share: it waits in the phone's own side until the page is there.
+        unawaited(_takeShared());
         return (await remote.hello()).toJson();
       case 'status':
         await link.ready;
@@ -202,7 +218,7 @@ class OrbitBridge {
         return const <String, Object?>{};
       case 'again':
         return (await remote.again()).toJson();
-      case 'wake' || 'installLive':
+      case 'wake' || 'installLive' || 'screen':
         throw const OpError(501, 'This works only with a TV of another make.');
       case 'pair':
         return (await remote.pair(remote.directActive ? _hexCode(a) : _code(a))).toJson();
@@ -238,7 +254,55 @@ class OrbitBridge {
           'submit': a.flag('submit', fallback: false),
         });
       case 'open':
-        return remote.postJson('/api/open', {'url': a.text('url', max: 4096).trim()});
+        return remote.postJson('/api/open', {'url': '${_webLink(a)}'});
+      case 'search':
+        // YouTube's own results, or the TV's search over all its apps: with no box open, Orbit Home opens it.
+        final words = _searchWords(a);
+        return a.flag('youTube', fallback: false)
+            ? remote.postJson('/api/open', {'url': '${youTubeResults(words)}'})
+            : remote.postJson('/api/type', {'text': words, 'submit': true});
+      // What only a TV with Orbit Home 3.6 has (GET /api/state, "can"): the page offers it when the TV says so.
+      case 'message':
+        return remote.postJson('/api/message', {'text': _messageText(a), 'from': _messageFrom(a)});
+      case 'timer':
+        return remote.postJson('/api/timer', {'minutes': a.number('minutes').round()});
+      case 'inputs':
+        final answer = await remote.postJson('/api/inputs', const <String, Object?>{});
+        final inputs = answer is Map ? answer['inputs'] : null;
+        return inputs is List ? inputs : const <Object?>[];
+      case 'input':
+        await remote.postJson('/api/inputs', {'id': a.text('id', max: 256).trim()});
+        return const <String, Object?>{};
+      case 'care':
+        return remote.postJson('/api/care', {if (a.flag('clear', fallback: false)) 'clear': true});
+      case 'kids':
+        return remote.postJson('/api/kids', _kids(a));
+      case 'cricket':
+        final teams = a.raw('teams');
+        return remote.postJson('/api/cricket', {
+          if (teams is List)
+            'teams': [
+              for (final team in teams.take(12))
+                if (team is String && team.trim().isNotEmpty && team.length <= 40) team.trim(),
+            ],
+        });
+      case 'self':
+        // A TV that was set up on the TV itself (phone/SPEC.md, "Without developer mode").
+        return remote.postJson('/api/self', {
+          if (a.has('home')) 'home': a.word('home'),
+          if (a.flag('leave', fallback: false)) 'leave': true,
+          if (a.flag('update', fallback: false)) 'update': true,
+        });
+      case 'look':
+        return remote.postJson('/api/look', {
+          if (a.has('layout')) 'layout': a.word('layout'),
+          if (a.has('dim')) 'dim': a.number('dim').round(),
+          if (a.has('wallpaper')) 'wallpaper': a.flag('wallpaper'),
+          if (a.has('name')) 'name': a.text('name', max: 80, allowEmpty: true).trim(),
+          if (a.flag('thumb', fallback: false)) 'thumb': true,
+        });
+      case 'wallpaper':
+        return _wallpaper(a);
       case 'launch':
         final pkg = a.text('pkg', max: 255).trim();
         if (!IconCache.packageName.hasMatch(pkg)) throw const OpError(400, 'That is not an app.');
@@ -279,7 +343,9 @@ class OrbitBridge {
       case 'account':
         return remote.account();
       case 'signIn':
-        return remote.signIn();
+        final way = a.has('with') ? a.text('with', max: 16).trim() : 'google';
+        if (way != 'google' && way != 'apple') throw OpError(400, 'No sign-in called "$way".');
+        return remote.signIn(apple: way == 'apple');
       case 'signOut':
         return remote.signOut();
       case 'linkTv':
@@ -324,12 +390,54 @@ class OrbitBridge {
         return {'asked': await review?.ask() ?? false};
       case 'language':
         return {'texts': await _languageTexts(a.text('code', max: 24).trim())};
+      case 'phone':
+        return {
+          'platform': native.platform,
+          'volumeKeys': native.hasVolumeKeys,
+          'signIn': native.signInWays,
+          'quick': await native.quickAdds(),
+          'voice': await native.voice(),
+          'liveTv': native.carriesLiveTv,
+        };
+      case 'listen':
+        final language = a.text('language', max: 24).trim();
+        if (!languageTag.hasMatch(language)) throw const OpError(400, 'That is not a language.');
+        try {
+          return {
+            'texts': await native.listen(
+              language,
+              prompt: a.has('prompt') ? a.text('prompt', max: 200, allowEmpty: true) : null,
+            ),
+          };
+        } on ListenFailure catch (e) {
+          throw e.denied
+              ? const OpError(403, 'Orbit may not use the microphone. Allow it in the phone\'s settings for Orbit.')
+              : const OpError(501, 'This phone cannot listen right now.');
+        }
+      case 'stopListening':
+        await native.stopListening();
+        return const <String, Object?>{};
+      case 'pickPhoto':
+        try {
+          final picture = await native.pickPhoto();
+          return {'src': picture == null ? null : 'data:image/jpeg;base64,${base64Encode(picture)}'};
+        } on PhotoFailure {
+          throw const OpError(422, 'Orbit cannot read that picture. Try another one.');
+        }
+      case 'quickAdd':
+        final what = a.text('what', max: 16).trim();
+        if (what != 'tile' && what != 'widget') throw const OpError(400, 'Orbit has nothing like that to add.');
+        return {'added': await native.addQuick(what)};
+      case 'storeHasOrbit':
+        return {'there': await _storeHasOrbit()};
       case 'openUrl':
         final url = a.text('url', max: 512).trim();
         if (!isPublicLink(url)) throw const OpError(400, 'Orbit only opens its own pages.');
         return {'opened': await native.openUrl(url)};
       case 'setupScan':
-        return setup.scan(_seconds(a));
+        return _setupScan(_seconds(a));
+      case 'setupMake':
+        return {'other': (await remote.remoteOnlyAt(checkedHost(a.text('address', max: 253))))?.toJson()};
       case 'setupProbe':
         return setup.probe(checkedHost(a.text('address', max: 253)), _setupPort(a));
       case 'setupConnect':
@@ -359,7 +467,8 @@ class OrbitBridge {
   /// The TV ops a TV of another make answers itself ([_direct]).
   static const Set<String> directOps = {
     'state', 'apps', 'icon', 'key', 'media', 'volume', 'volumeStep', 'type', 'open', 'launch', 'sleep', 'pointer',
-    'help', 'tapAt', 'wake', 'installLive',
+    'help', 'tapAt', 'wake', 'installLive', 'inputs', 'input', 'screen',
+    'search', 'message',
   };
 
   /// An app's id on a TV of another make: Samsung "3201907018807", LG "youtube.leanback.v4", Roku "12", a package.
@@ -400,6 +509,22 @@ class OrbitBridge {
         final id = a.text('pkg', max: 128).trim();
         if (!appId.hasMatch(id)) throw const OpError(400, 'That is not an app.');
         return direct.launch(id);
+      case 'open':
+        return direct.open(_webLink(a));
+      case 'search':
+        return direct.search(_searchWords(a), youTube: a.flag('youTube', fallback: false));
+      case 'message':
+        return direct.message(_messageText(a), from: _messageFrom(a));
+      case 'inputs':
+        return direct.inputs();
+      case 'input':
+        final id = a.text('id', max: 128).trim();
+        if (!appId.hasMatch(id)) throw const OpError(400, 'That is not an input.');
+        await direct.input(id);
+        return const <String, Object?>{};
+      case 'screen':
+        await direct.screen(a.flag('on'));
+        return const <String, Object?>{};
       case 'sleep':
         await direct.sleep();
         return const <String, Object?>{};
@@ -430,7 +555,7 @@ class OrbitBridge {
         await direct.install(apk, 'orbit-live.apk');
         return const <String, Object?>{};
       default:
-        // help, tapAt, open: the TV's screen and links need Orbit OS on the TV.
+        // help, tapAt: the TV's screen needs Orbit OS on the TV.
         throw const OpError(501, 'This needs Orbit OS on the TV.');
     }
   }
@@ -491,6 +616,29 @@ class OrbitBridge {
     final dir = a.text('dir', max: 8).trim();
     if (dir != 'up' && dir != 'down') throw const OpError(400, 'The direction is "up" or "down".');
     return dir;
+  }
+
+  /// `setupScan`: the TVs Orbit OS can go on (`tvs`) and the ones it cannot (`others`), looked for side by side.
+  ///
+  /// The setup's own scan also takes Google Cast devices, for Android TVs that advertise nothing else, and LG's TVs
+  /// have Google Cast too (webOS 24, and 2023's by an update). An address the makes' search knows is no Android TV
+  /// leaves `tvs`; what stays says in `android` whether anything showed it is one, or only a Google Cast advert.
+  Future<Map<String, Object?>> _setupScan(Duration window) async {
+    final search = remote.findMakes();
+    final tvs = (await setup.scan(window))['tvs'];
+    final makes = await search;
+    final others = makes.where(TvRemote.remoteOnly).toList();
+    final known = {for (final tv in others) tv.address};
+    final android = {for (final tv in makes) tv.address}.difference(known);
+    return {
+      'tvs': [
+        if (tvs is List)
+          for (final tv in tvs)
+            if (tv is Map && !known.contains(tv['address']))
+              {...tv, 'android': tv['android'] == true || android.contains(tv['address'])},
+      ],
+      'others': [for (final tv in others) tv.toJson()],
+    };
   }
 
   /// `setupScan` window: 1 to 20 seconds, 4 by default.
@@ -569,6 +717,99 @@ class OrbitBridge {
     }
   }
 
+  String? _quickTv;
+  bool _quickTold = false;
+
+  /// The widget and the tile say which TV they work: the chosen one, whichever way it is reached.
+  void _tellQuick(LinkStatus status) {
+    if (remote.demo) return;
+    final name = status.tv?.name;
+    if (_quickTold && name == _quickTv) return;
+    _quickTold = true;
+    _quickTv = name;
+    unawaited(native.setQuickTv(name));
+  }
+
+  /// What another app shared to Orbit goes to the page as a `shared` event: `{"text","title","url","video"}`, with the
+  /// link in the text and whether it is a YouTube video. The page opens it on the TV, or waits for one.
+  Future<void> _takeShared() async {
+    final shared = await native.takeShared();
+    if (shared == null) return;
+    final text = shared.text.trim();
+    if (text.isEmpty) return;
+    final link = linkIn(text);
+    _events.push('shared', {
+      'text': text.length > 4000 ? text.substring(0, 4000) : text,
+      'title': shared.title,
+      'url': link == null ? null : '$link',
+      'video': link != null && YouTubeVideo.of(link) != null,
+    });
+  }
+
+  static final RegExp _pin = RegExp(r'^[0-9]{4}$');
+
+  /// `kids`: what the page asks of Kids' time, each part checked (phone/SPEC.md); the TV checks the PIN.
+  static Map<String, Object?> _kids(Args a) {
+    final out = <String, Object?>{};
+    for (final key in const ['pin', 'newPin']) {
+      if (!a.has(key)) continue;
+      final pin = a.text(key, max: 16);
+      if (!_pin.hasMatch(pin)) throw const OpError(400, 'A PIN is four digits.');
+      out[key] = pin;
+    }
+    for (final key in const ['start', 'more']) {
+      if (a.has(key)) out[key] = a.number(key).round();
+    }
+    for (final key in const ['stop', 'free', 'end', 'off', 'forget']) {
+      if (a.flag(key, fallback: false)) out[key] = true;
+    }
+    final daily = a.raw('daily'), night = a.raw('night'), apps = a.raw('apps');
+    if (daily is Map) {
+      out['daily'] = {
+        if (daily['on'] is bool) 'on': daily['on'],
+        if (daily['minutes'] is num) 'minutes': (daily['minutes'] as num).round(),
+      };
+    }
+    if (night is Map) {
+      out['night'] = {
+        if (night['on'] is bool) 'on': night['on'],
+        for (final key in const ['from', 'to'])
+          if (night[key] is String) key: night[key],
+      };
+    }
+    if (apps is List) {
+      out['apps'] = [
+        for (final pkg in apps.take(200))
+          if (pkg is String && IconCache.packageName.hasMatch(pkg)) pkg,
+      ];
+    }
+    return out;
+  }
+
+  static final RegExp _pictureId = RegExp(r'^[a-z0-9]{4,32}$');
+
+  /// `wallpaper`: one part of a picture for the TV's Home. A picture goes to the TV over the Wi-Fi they share, never
+  /// through the cloud.
+  Future<Object?> _wallpaper(Args a) async {
+    final id = a.text('id', max: 32);
+    final part = a.number('part'), of = a.number('of');
+    if (!_pictureId.hasMatch(id) || part is! int || of is! int || part < 0 || of < 1 || part >= of) {
+      throw const OpError(400, 'That is not a part of a picture.');
+    }
+    if (remote.status.via == 'cloud') throw const OpError(403, 'A picture goes over the home Wi-Fi.');
+    return remote.postJson('/api/wallpaper', {'id': id, 'part': part, 'of': of, 'data': a.text('data', max: 64 * 1024)});
+  }
+
+  static String _messageText(Args a) => a.text('text', max: 1000).trim();
+
+  static String _messageFrom(Args a) => a.has('from') ? a.text('from', max: 80, allowEmpty: true).trim() : '';
+
+  static String _searchWords(Args a) => a.text('text', max: 300).trim();
+
+  /// The `url` of `open`: a web link.
+  static Uri _webLink(Args a) =>
+      webLink(a.text('url', max: 4096)) ?? (throw const OpError(400, 'Only http and https links can be opened.'));
+
   void _onVolumeKey(String dir) {
     // In demo mode the keys are not taken (see _applyVolumeKeys); one that slips through never reaches the real TV.
     if (remote.demo) return;
@@ -588,8 +829,12 @@ class OrbitBridge {
     remote.pollSoon();
   }
 
-  void _applyVolumeKeys() =>
-      unawaited(native.setVolumeKeys(!remote.demo && remote.wifi.volumeKeys && remote.isConnected));
+  /// The phone's volume keys work the TV while it is connected and has a volume to turn: with a Roku player they stay the
+  /// phone's own.
+  void _applyVolumeKeys() {
+    final turns = !remote.directActive || remote.direct!.caps.contains(Cap.volume);
+    unawaited(native.setVolumeKeys(!remote.demo && remote.wifi.volumeKeys && remote.isConnected && turns));
+  }
 
   void _send(Map<String, Object?> message) {
     final run = _run;

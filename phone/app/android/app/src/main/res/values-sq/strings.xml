@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="quick_widget">Volum, pa zë, luajtje dhe fjetje pa e hapur Orbit</string>
+    <string name="quick_open">Hap telekomandën</string>
+    <string name="quick_choose">Zgjidh televizorin tënd në Orbit</string>
+    <string name="quick_no_tv">Hap Orbit për ta çiftuar sërish televizorin</string>
+    <string name="quick_away">Televizori nuk po përgjigjet</string>
+    <string name="quick_cannot">Ky televizor nuk mund ta bëjë këtë</string>
+    <string name="volume_down">Ul volumin</string>
+    <string name="mute">Hesht</string>
+    <string name="volume_up">Ngri volumin</string>
+    <string name="play">Luaj ose pauzo</string>
+    <string name="sleep">Gjumi</string>
+</resources>

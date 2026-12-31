@@ -11,6 +11,7 @@ import 'package:orbit/tv/icon_cache.dart';
 import 'package:orbit/tv/models.dart';
 import 'package:orbit/tv/remote.dart';
 
+import '../mock_tv.dart';
 import '../support.dart';
 
 /// A TV of another make that does what the test says.
@@ -28,7 +29,8 @@ class FakeBrandTv extends BrandTv implements InstallsApps {
   /// What [connect] does next: null opens; otherwise it throws this.
   Object? connectFails;
 
-  /// When set, [connect] waits for it (the person at the TV).
+  /// When set, [connect] waits for it: the person at a TV that asks (one that does not know the phone yet), or one that takes
+  /// its time.
   Completer<void>? holdConnect;
 
   /// The token the TV hands out on an accepted prompt.
@@ -66,7 +68,10 @@ class FakeBrandTv extends BrandTv implements InstallsApps {
   Future<void> connect() async {
     connects++;
     final hold = holdConnect;
-    if (hold != null) await hold.future;
+    if (hold != null) {
+      if (pairingWay == PairingWay.allow && secret == null) onPrompt?.call();
+      await hold.future;
+    }
     final fail = connectFails;
     if (fail != null) throw fail;
     if (pairingWay == PairingWay.code && !codeShown && secretIn == null && _secret == null) {
@@ -107,6 +112,42 @@ class FakeBrandTv extends BrandTv implements InstallsApps {
 
   @override
   Future<void> launch(String id) async => launched.add(id);
+
+  String? inputNow;
+  bool screenOn = true;
+
+  @override
+  Future<List<TvInput>> inputs() async => const [TvInput('HDMI_1', 'PlayStation', port: 'HDMI 1', connected: true)];
+
+  @override
+  Future<void> input(String id) async => inputNow = id;
+
+  @override
+  Future<void> screen(bool on) async {
+    screenOn = on;
+    stateNow = {...stateNow, 'screen': on};
+  }
+
+  final List<String> messages = [];
+
+  @override
+  Future<void> message(String text, {String from = ''}) async => messages.add('$from|$text');
+
+  final List<String> searched = [];
+
+  @override
+  Future<Opened> search(String words, {bool youTube = false}) async {
+    searched.add('$words|$youTube');
+    return Opened.youTube;
+  }
+
+  final List<Uri> openedLinks = [];
+
+  @override
+  Future<Opened> open(Uri link) async {
+    openedLinks.add(link);
+    return Opened.youTubeWaits;
+  }
 
   @override
   Future<(String, Uint8List)?> icon(String id) async =>
@@ -152,7 +193,7 @@ class FakeFinder implements BrandFinder {
 const DirectTimings fast = DirectTimings(
   poll: Duration(milliseconds: 40),
   retry: Duration(milliseconds: 60),
-  showPrompt: Duration(milliseconds: 30),
+  relocate: Duration(milliseconds: 70),
   reply: Duration(milliseconds: 80),
   searchAgain: [Duration(milliseconds: 50)],
 );
@@ -224,6 +265,26 @@ void main() {
       expect(store.value.active, isTrue);
       expect(store.value.tv!.model, 'QA55', reason: 'what the TV said about itself is kept');
       expect(store.value.tv!.mac, 'aa:bb:cc:dd:ee:ff');
+      link.dispose();
+    });
+
+    test('a TV that knows this phone and only takes its time is never "Press Allow on the TV"', () async {
+      store = MemoryDirectStore(
+        const StoredDirect(
+          tv: DirectTv(kind: TvKind.lg, name: 'Den', address: '10.0.0.11'),
+          secret: 'client-key',
+          active: true,
+        ),
+      );
+      final link = makeLink();
+      final hold = Completer<void>();
+      prepare = (tv) => tv.holdConnect = hold;
+      await link.start();
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(link.status.state, LinkState.offline);
+      hold.complete();
+      await until(() => link.isConnected);
+      expect(statuses.map((s) => s.state), isNot(contains(LinkState.pairing)));
       link.dispose();
     });
 
@@ -402,6 +463,138 @@ void main() {
     });
   });
 
+  group('a TV the router gave another address', () {
+    const den = DirectTv(
+      kind: TvKind.samsung,
+      name: 'Den',
+      address: '10.0.0.40',
+      port: 8002,
+      model: 'QA55',
+      mac: 'aa:bb:cc:dd:ee:ff',
+    );
+
+    /// The app starts with [tv] kept, which only answers at [answersAt] now.
+    Future<DirectLink> away(DirectTv tv, {String answersAt = '10.0.0.77'}) async {
+      store = MemoryDirectStore(StoredDirect(tv: tv, secret: 'tok-9', active: true));
+      prepare = (fake) => fake.connectFails = fake.address == answersAt ? null : const BrandUnreachable();
+      final link = makeLink();
+      await link.start();
+      await until(() => link.status.state == LinkState.offline && made.isNotEmpty);
+      return link;
+    }
+
+    /// Searched for a few times, and it stayed where it was.
+    Future<void> stays(DirectLink link, List<BrandFound> seen) async {
+      finder.tvs = seen;
+      final runs = finder.runs;
+      await until(() => finder.runs >= runs + 3);
+      expect(made.map((tv) => tv.address).toSet(), {'10.0.0.40'});
+      expect(link.status.state, LinkState.offline);
+      link.dispose();
+    }
+
+    test('the same MAC address somewhere else: the link goes there with its key, and keeps the new address', () async {
+      final link = await away(den);
+      finder.tvs = const [
+        BrandFound(kind: TvKind.samsung, name: 'Hall', address: '10.0.0.41', model: 'QA55', mac: '11:22:33:44:55:66'),
+        BrandFound(kind: TvKind.samsung, name: 'Renamed', address: '10.0.0.77', port: 8001, mac: 'AA:BB:CC:DD:EE:FF'),
+      ];
+      await until(() => link.isConnected);
+      expect(made.last.address, '10.0.0.77');
+      expect(made.last.secretIn, 'tok-9', reason: 'nobody is asked to accept again');
+      expect(made.first.closes, 1);
+      expect(link.status.tv!.address, '10.0.0.77');
+      await link.saved;
+      expect(store.value.tv!.address, '10.0.0.77');
+      expect(store.value.tv!.port, 8001);
+      expect(store.value.secret, 'tok-9');
+      final runs = finder.runs;
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      expect(finder.runs, runs, reason: 'a TV that answers is not looked for');
+      link.dispose();
+    });
+
+    test('the id the set gives itself does as well as a MAC address, and is kept with the TV', () async {
+      final link = await away(const DirectTv(kind: TvKind.roku, name: 'Roku', address: '10.0.0.40', id: 'YN00X1'));
+      finder.tvs = const [
+        BrandFound(kind: TvKind.roku, name: 'Roku', address: '10.0.0.41', id: 'YN00X2'),
+        BrandFound(kind: TvKind.roku, name: 'Roku', address: '10.0.0.77', id: 'YN00X1'),
+      ];
+      await until(() => link.isConnected);
+      expect(made.last.address, '10.0.0.77');
+      await link.saved;
+      expect(store.value.tv!.id, 'YN00X1');
+      expect(DirectTv.fromJson(store.value.tv!.toJson()), store.value.tv);
+      link.dispose();
+    });
+
+    test('a set that tells neither: its name and model, when only one has them', () async {
+      const kept = DirectTv(kind: TvKind.lg, name: 'Den', address: '10.0.0.40', model: 'OLED55C3PSA');
+      const there = BrandFound(kind: TvKind.lg, name: 'Den', address: '10.0.0.77', model: 'OLED55C3PSA', id: 'uuid:1');
+      final link = await away(kept);
+      finder.tvs = const [
+        there,
+        BrandFound(kind: TvKind.lg, name: 'Den', address: '10.0.0.41', model: 'OLED65G3PSA', id: 'uuid:2'),
+      ];
+      await until(() => link.isConnected);
+      expect(made.last.address, '10.0.0.77');
+      link.dispose();
+
+      made.clear();
+      await stays(await away(kept), const [
+        there,
+        BrandFound(kind: TvKind.lg, name: 'Den', address: '10.0.0.41', model: 'OLED55C3PSA', id: 'uuid:2'),
+      ]);
+    });
+
+    test('a Fire TV tells no model from afar: the name its owner gave it, never the make\'s own', () async {
+      const kept = DirectTv(kind: TvKind.firetv, name: 'Bedroom stick', address: '10.0.0.40', model: 'AFTKA');
+      final link = await away(kept);
+      finder.tvs = const [BrandFound(kind: TvKind.firetv, name: 'Bedroom stick', address: '10.0.0.77')];
+      await until(() => link.isConnected);
+      link.dispose();
+
+      made.clear();
+      await stays(await away(kept.copyWith(name: 'Fire TV')), const [
+        BrandFound(kind: TvKind.firetv, name: 'Fire TV', address: '10.0.0.77'),
+      ]);
+    });
+
+    test('another set is never taken for it: another MAC, another make, or it is still where it was', () async {
+      await stays(await away(den), const [
+        BrandFound(kind: TvKind.samsung, name: 'Den', address: '10.0.0.77', model: 'QA55', mac: '11:22:33:44:55:66'),
+        BrandFound(kind: TvKind.lg, name: 'Den', address: '10.0.0.77', model: 'QA55', mac: 'aa:bb:cc:dd:ee:ff'),
+      ]);
+      made.clear();
+      await stays(await away(den), const [
+        BrandFound(kind: TvKind.samsung, name: 'Den', address: '10.0.0.77', model: 'QA55'),
+        BrandFound(kind: TvKind.samsung, name: 'Samsung TV', address: '10.0.0.40'),
+      ]);
+    });
+
+    test('two TVs of one model nobody named: the one that is on is not taken for the one that is off', () async {
+      const kept = DirectTv(kind: TvKind.lg, name: 'LG OLED55C3PSA', address: '10.0.0.40', model: 'OLED55C3PSA');
+      await stays(await away(kept), const [
+        BrandFound(kind: TvKind.lg, name: 'LG OLED55C3PSA', address: '10.0.0.77', model: 'OLED55C3PSA', id: 'uuid:2'),
+      ]);
+    });
+
+    test('only while the app is in front; a search the page asks for finds it too', () async {
+      final link = await away(den);
+      link.setForeground(false);
+      final runs = finder.runs;
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      expect(finder.runs, runs);
+      finder.tvs = const [BrandFound(kind: TvKind.samsung, name: 'Den', address: '10.0.0.77', mac: 'aa:bb:cc:dd:ee:ff')];
+      link.setForeground(true);
+      await link.discover();
+      await until(() => link.isConnected);
+      expect(finder.runs, runs + 1);
+      expect(made.last.address, '10.0.0.77');
+      link.dispose();
+    });
+  });
+
   group('TvRemote and the bridge', () {
     test('only TVs of other makes on the Wi-Fi: "found" lists them with their kind; choosing one drives it', () async {
       finder.tvs = const [
@@ -435,16 +628,59 @@ void main() {
       await bridge.handle('{"id":4,"op":"icon","args":{"pkg":"netflix"}}');
       await bridge.handle('{"id":5,"op":"volumeStep","args":{"dir":"up"}}');
       await bridge.handle('{"id":6,"op":"installLive"}');
+      await bridge.handle('{"id":8,"op":"open","args":{"url":" https://youtu.be/dQw4w9WgXcQ "}}');
+      await bridge.handle('{"id":9,"op":"open","args":{"url":"javascript:alert(1)"}}');
       Map<String, Object?> reply(int id) => sent.firstWhere((m) => m['id'] == id);
       expect(reply(2)['ok'], isTrue);
       expect(reply(3)['status'], 501);
       expect((reply(4)['data']! as Map)['src'], startsWith('data:image/png;base64,'));
       expect(made.single.keys, ['ok', 'volup']);
+      await bridge.handle('{"id":10,"op":"inputs"}');
+      expect(reply(10)['data'], [
+        {'id': 'HDMI_1', 'label': 'PlayStation', 'port': 'HDMI 1', 'connected': true},
+      ]);
+      await bridge.handle('{"id":11,"op":"input","args":{"id":"HDMI_1"}}');
+      await bridge.handle('{"id":12,"op":"input","args":{"id":"x\\ny"}}');
+      await bridge.handle('{"id":13,"op":"screen","args":{"on":false}}');
+      expect(made.single.inputNow, 'HDMI_1');
+      expect(reply(12)['status'], 400);
+      expect(made.single.screenOn, isFalse);
+      await bridge.handle('{"id":15,"op":"search","args":{"text":"evening raga","youTube":true}}');
+      expect(reply(15)['data'], {'ok': true, 'opened': 'YouTube'});
+      expect(made.single.searched, ['evening raga|true']);
+      await bridge.handle('{"id":16,"op":"message","args":{"text":" Dinner is ready ","from":"Asha"}}');
+      expect(reply(16)['data'], {'ok': true, 'shown': 'now'});
+      expect(made.single.messages, ['Asha|Dinner is ready']);
+      await bridge.handle('{"id":17,"op":"timer","args":{"minutes":30}}');
+      expect(reply(17)['status'], 501, reason: 'only Orbit OS keeps a timer');
+      await bridge.handle('{"id":14,"op":"state"}');
+      expect(reply(14)['data'], containsPair('screen', false));
+      expect(reply(8)['data'], {'ok': true, 'opened': 'YouTube', 'waits': true});
+      expect(made.single.openedLinks, [Uri.parse('https://youtu.be/dQw4w9WgXcQ')]);
+      expect(reply(9)['status'], 400);
       expect(reply(6)['ok'], isFalse, reason: 'no Orbit Live TV in a test bundle: ${reply(6)}');
 
       await bridge.handle('{"id":7,"op":"forget"}');
       expect(remote.directActive, isFalse);
       remote.dispose();
+    });
+
+    test('a TV set up with Orbit OS is the chosen one from then on, though it was driven as a remote before', () async {
+      const token = '0123456789abcdef0123456789abcdef';
+      final tv = await MockTv.start();
+      tv.tokens.add(token);
+      final remote = TvRemote(wifi: linkFor(tv), direct: makeLink())..cloudUnavailable();
+      await remote.connect('127.0.0.1', 6466, kind: 'androidtv', name: 'Family room');
+      await until(() => remote.isConnected);
+      expect(remote.directActive, isTrue);
+      await remote.adopt('127.0.0.1', tv.port, token, 'Family room');
+      expect(remote.directActive, isFalse);
+      expect(remote.isConnected, isTrue);
+      expect(remote.status.tv!.kind, 'orbit');
+      await remote.postJson('/api/key', {'key': 'up'});
+      expect(tv.keys, ['up']);
+      remote.dispose();
+      await tv.close();
     });
 
     test('pair takes 6 hex characters for an Android TV (any case, spaces let go) and refuses others', () async {
@@ -464,6 +700,24 @@ void main() {
       expect(reply(3)['status'], 400);
       expect(reply(4)['ok'], isTrue, reason: '${reply(4)}');
       expect(remote.isConnected, isTrue);
+      remote.dispose();
+    });
+
+    test('the phone\'s volume keys turn the TV; a Roku player has no volume, and they stay the phone\'s own', () async {
+      final remote = TvRemote(wifi: linkFor(null), direct: makeLink())..cloudUnavailable();
+      final native = FakeNative();
+      OrbitBridge(
+        remote: remote,
+        native: native,
+        icons: IconCache(directory: () async => null),
+      ).attach((script) async {});
+      await remote.connect('10.0.0.42', 8060, kind: 'roku', name: 'Roku TV');
+      await until(() => remote.isConnected);
+      expect(native.volumeKeys.last, isTrue);
+      prepare = (tv) => tv.capsNow = {Cap.keys, Cap.media, Cap.apps, Cap.launch};
+      await remote.connect('10.0.0.43', 8060, kind: 'roku', name: 'Roku Ultra');
+      await until(() => remote.isConnected);
+      expect(native.volumeKeys.last, isFalse);
       remote.dispose();
     });
 

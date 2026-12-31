@@ -1,14 +1,19 @@
 import { AnimatePresence, motion, useAnimationControls } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
-import { bridge, BridgeError, chooseTv, cloud, haptic, tv as tvOps, type Status, type TvRef } from "../bridge";
+import { bridge, BridgeError, chooseTv, cloud, haptic, tv as tvOps, type SignInWay, type Status, type TvRef } from "../bridge";
 import { setDemoMode, useDemo } from "../demo";
 import { Globe } from "../globe/Globe";
 import { openSetup } from "../setup/flow";
-import { setAccount, useWorld } from "../store";
+import { useShare } from "../share";
+import { cloudOn, reaches, signInFailed } from "../signin";
+import { lastSaid, setAccount, useWorld } from "../store";
+import { plainDigits, typedAddress } from "../keyboard";
 import { isOrbit, MAKE_NAMES, WAKES } from "../makes";
+import { CompatEntry } from "./Compat";
 import { Press, spring } from "./kit";
 import { Chevron, Gear, Globe as GlobeIcon, Planet, Try, Tv, Wifi } from "./icons";
 import { openSettings } from "./panel";
+import { SignInPills } from "./SignIn";
 import { t, rich, tm } from "../i18n";
 
 const fade = {
@@ -20,10 +25,10 @@ const fade = {
 
 /**
  * Before the remote: find the TV on the Wi-Fi and pair once with the six digits it shows; or, from anywhere (and
- * when the Wi-Fi will not reach it), sign in with Google and link the TV once with the eight digits it shows.
+ * when the Wi-Fi will not reach it), sign in (with Apple or Google) and link the TV once with the eight digits it shows.
  */
 export function Connect({ status }: { status: Status }) {
-  const { account } = useWorld();
+  const { account, phone } = useWorld();
   const demo = useDemo();
   const [linking, setLinking] = useState(false);
   const state = status.state;
@@ -42,9 +47,12 @@ export function Connect({ status }: { status: Status }) {
     return () => window.clearTimeout(t);
   }, [state]);
   const offerSetup = !linking && !pairing && (state === "offline" || (state === "searching" && lookedLong));
+  // A shared link waits at the top until a TV answers: the screen makes room, so Settings stays in reach.
+  const waiting = useShare().step === "waiting";
 
   return (
     <div className="relative flex h-full flex-col overflow-y-auto px-6 pt-[max(28px,var(--inset-top))] pb-[max(22px,var(--inset-bottom))]">
+      {waiting && <div className="h-[74px] shrink-0" aria-hidden="true" />}
       <header className="flex items-center justify-between">
         <span className="font-display text-[19px] font-light tracking-[0.02em]">
           <span className="ribbon-text font-normal">Orbit</span>
@@ -118,7 +126,8 @@ export function Connect({ status }: { status: Status }) {
                   {t("Try again")}
                 </Press>
               </div>
-              {!isOrbit(status.tv) && <ChooseAnother />}
+              {/* A linked TV is kept by the account: there is nothing to forget here. */}
+              {status.via !== "cloud" && <ChooseAnother />}
             </motion.div>
           )}
         </AnimatePresence>
@@ -126,8 +135,10 @@ export function Connect({ status }: { status: Status }) {
 
       {!linking && !pairing && (
         <div className="mt-auto pt-5">
+          <CompatEntry />
           <AnimatePresence initial={false}>{offerSetup && <SetupOffer />}</AnimatePresence>
-          <Anywhere onLink={() => setLinking(true)} />
+          {/* A build of the app without the cloud has no account to sign in to, and most TVs show no link code. */}
+          {cloudOn(account, phone) && reaches(account, lastSaid(status.tv?.address)) && <Anywhere onLink={() => setLinking(true)} />}
           {bridge.native && !demo && <TryDemo />}
           <ManualAddress />
         </div>
@@ -242,7 +253,8 @@ function CodeBoxes({ length, group, value, busy, onChange, chars = "digits" }: {
   }, []);
   const wide = length > 6;
   return (
-    <label className={`relative mx-auto flex w-fit ${wide ? "gap-1.5" : "gap-2"}`} onClick={() => input.current?.focus()}>
+    // A code reads from left to right in every language, as the TV shows it.
+    <label dir="ltr" className={`relative mx-auto flex w-fit ${wide ? "gap-1.5" : "gap-2"}`} onClick={() => input.current?.focus()}>
       {Array.from({ length }, (_, i) => {
         const digit = value[i];
         const active = i === Math.min(value.length, length - 1) && !busy;
@@ -273,7 +285,8 @@ function CodeBoxes({ length, group, value, busy, onChange, chars = "digits" }: {
         maxLength={length}
         className="absolute inset-0 opacity-0"
         onChange={(e) => {
-          const v = (hex ? e.target.value.toUpperCase().replace(/[^0-9A-F]/g, "") : e.target.value.replace(/\D/g, "")).slice(0, length);
+          const typed = plainDigits(e.target.value);
+          const v = (hex ? typed.toUpperCase().replace(/[^0-9A-F]/g, "") : typed.replace(/\D/g, "")).slice(0, length);
           if (v.length > value.length) haptic("tick");
           onChange(v);
         }}
@@ -334,7 +347,7 @@ function Pairing({ tv, chars = "digits" }: { tv: TvRef | null; chars?: "digits" 
       <Press label={t("Show a new code on the TV")} onPress={() => { setError(null); ask(); }} className="mx-auto mt-1 h-10 rounded-full px-4 text-[14px] text-cyan">
         {t("Show a new code on the TV")}
       </Press>
-      {!isOrbit(tv) && <ChooseAnother />}
+      <ChooseAnother />
     </div>
   );
 }
@@ -404,7 +417,7 @@ function SettingOnTv({ status }: { status: Status }) {
   );
 }
 
-/** Back to the list of TVs: the chosen TV of another make is forgotten. */
+/** Back to the list of TVs: the chosen one is forgotten. It may be a TV that Orbit OS has come off, which never answers again. */
 function ChooseAnother() {
   return (
     <Press label={t("Choose another TV")} onPress={() => bridge.call("forget").catch(() => {})} feel={null} className="mx-auto mt-2 h-10 rounded-full px-4 text-[13.5px] text-faint">
@@ -430,23 +443,24 @@ function WakeTv() {
   );
 }
 
-/** The way that does not need the Wi-Fi: Google, then the TV's link code, once. */
+/** The way that does not need the Wi-Fi: Apple or Google (as the phone offers), then the TV's link code, once. */
 function Anywhere({ onLink }: { onLink: () => void }) {
-  const { account } = useWorld();
-  const [busy, setBusy] = useState(false);
+  const { account, phone } = useWorld();
+  const [busy, setBusy] = useState<SignInWay | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const signIn = async () => {
-    setBusy(true);
+  const signIn = async (way: SignInWay) => {
+    setBusy(way);
     setError(null);
     try {
-      const next = await cloud.signIn();
+      const next = await cloud.signIn(way);
       setAccount(next);
       haptic("success");
       if (!next.tvLinked) onLink();
     } catch (e) {
-      setError(tm((e as Error).message) || t("Google sign-in did not finish."));
+      // A sheet closed before an account was chosen says so too, in the line under the buttons.
+      setError(tm((e as Error).message) || signInFailed(way));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
   return (
@@ -458,18 +472,18 @@ function Anywhere({ onLink }: { onLink: () => void }) {
       {!account.signedIn ? (
         <>
           <p className="mt-1.5 text-[13px] leading-relaxed text-faint">
-            {t("Sign in with the Google account that is on the TV. Works away from home, and when the Wi-Fi will not reach the TV.")}
+            {phone.signIn.includes("apple")
+              ? t("Sign in with Apple or Google. Works away from home, and when the Wi-Fi will not reach the TV.")
+              : t("Sign in with the Google account that is on the TV. Works away from home, and when the Wi-Fi will not reach the TV.")}
           </p>
-          <Press label={t("Continue with Google")} onPress={signIn} disabled={busy} feel="medium" className="mt-3.5 h-12 w-full rounded-full bg-text text-ink">
-            <span className="flex items-center gap-2.5 text-[15px] font-medium">
-              <GoogleMark /> {busy ? t("Opening Google…") : t("Continue with Google")}
-            </span>
-          </Press>
+          <SignInPills ways={phone.signIn} busy={busy} onPress={signIn} className="mt-3.5" />
         </>
       ) : !account.tvLinked ? (
         <>
           <p className="mt-1.5 text-[13px] leading-relaxed text-faint">
-            {rich(t("Signed in as {email}. Now link the TV once with the code it shows."), { email: <span className="text-muted">{account.email}</span> })}
+            {rich(account.provider === "apple" ? t("Signed in with Apple as {email}. Now link the TV once with the code it shows.") : t("Signed in as {email}. Now link the TV once with the code it shows."), {
+              email: <span className="break-words text-muted">{account.email}</span>,
+            })}
           </p>
           <Press label={t("Link your TV")} onPress={onLink} feel="medium" className="mt-3.5 h-12 w-full rounded-full bg-text text-[15px] font-medium text-ink">
             {t("Link your TV")}
@@ -477,7 +491,7 @@ function Anywhere({ onLink }: { onLink: () => void }) {
         </>
       ) : (
         <p className="mt-1.5 text-[13px] leading-relaxed text-faint">
-          {rich(t("{tv} is linked to {email}."), { tv: account.tvName || t("Your TV"), email: <span className="text-muted">{account.email}</span> })}{" "}
+          {rich(t("{tv} is linked to {email}."), { tv: account.tvName || t("Your TV"), email: <span className="break-words text-muted">{account.email}</span> })}{" "}
           {account.tvOnline ? t("Connecting…") : t("It is asleep or off now: turn it on with its remote, and Orbit connects by itself.")}
         </p>
       )}
@@ -486,7 +500,8 @@ function Anywhere({ onLink }: { onLink: () => void }) {
   );
 }
 
-function LinkTv({ onBack }: { onBack: () => void }) {
+/** The eight digits a TV that can be linked shows: here, and in Settings while the TV is connected. */
+export function LinkTv({ onBack }: { onBack: () => void }) {
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -528,17 +543,6 @@ function LinkTv({ onBack }: { onBack: () => void }) {
   );
 }
 
-export function GoogleMark() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
-      <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
-      <path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
-      <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
-      <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
-    </svg>
-  );
-}
-
 function ManualAddress() {
   const [open, setOpen] = useState(false);
   const [address, setAddress] = useState("");
@@ -558,7 +562,7 @@ function ManualAddress() {
             <input
               autoFocus
               value={address}
-              onChange={(e) => setAddress(e.target.value)}
+              onChange={(e) => setAddress(typedAddress(e.target.value))}
               placeholder="192.168.1.20"
               inputMode="decimal"
               aria-label={t("The TV's address")}

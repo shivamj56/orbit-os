@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="quick_widget">Orbit-ஐத் திறக்காமலே ஒலியளவு, ஒலியடக்கு, பிளே, உறக்கம்</string>
+    <string name="quick_open">ரிமோட்டைத் திற</string>
+    <string name="quick_choose">Orbit-இல் உங்கள் டிவியைத் தேர்ந்தெடுங்கள்</string>
+    <string name="quick_no_tv">டிவியை மீண்டும் இணைக்க Orbit-ஐத் திறக்கவும்</string>
+    <string name="quick_away">டிவியிலிருந்து பதில் இல்லை</string>
+    <string name="quick_cannot">இந்த டிவியால் அதைச் செய்ய முடியாது</string>
+    <string name="volume_down">ஒலியளவைக் குறை</string>
+    <string name="mute">ஒலியடக்கு</string>
+    <string name="volume_up">ஒலியளவைக் கூட்டு</string>
+    <string name="play">இயக்கு அல்லது இடைநிறுத்து</string>
+    <string name="sleep">உறக்கம்</string>
+</resources>

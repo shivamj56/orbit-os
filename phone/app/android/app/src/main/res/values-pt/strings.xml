@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="quick_widget">Volume, mudo, play e suspender sem abrir o Orbit</string>
+    <string name="quick_open">Abrir o controle remoto</string>
+    <string name="quick_choose">Escolha sua TV no Orbit</string>
+    <string name="quick_no_tv">Abra o Orbit para parear a TV de novo</string>
+    <string name="quick_away">A TV não está respondendo</string>
+    <string name="quick_cannot">Esta TV não consegue fazer isso</string>
+    <string name="volume_down">Diminuir volume</string>
+    <string name="mute">Desativar som</string>
+    <string name="volume_up">Aumentar volume</string>
+    <string name="play">Reproduzir ou pausar</string>
+    <string name="sleep">Suspender</string>
+</resources>

@@ -1,6 +1,7 @@
 /// Finding the TVs of every make on the home Wi-Fi (phone/SPEC.md, "Every TV"): SSDP (what Samsung, LG and Roku
 /// answer to) and mDNS (what Android TV and Fire TV advertise) run side by side for one short window, and the
-/// answers are merged by address into [BrandFound]s.
+/// answers are merged by address into [BrandFound]s. An iPhone may not send SSDP, so there the makes' own doors are
+/// tried address by address ([DoorSweep]) and AirPlay's adverts are read as well.
 ///
 /// Orbit OS TVs are found by `setup/setup_scan.dart`; this file is for the other makes, so the person's own TV shows
 /// up without typing an address.
@@ -13,6 +14,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:nsd/nsd.dart' as nsd;
 
+import '../bonjour.dart';
+import '../subnet_scan.dart' show LocalNetwork;
 import 'brand.dart';
 
 /// The ports used to identify and probe a TV. Injectable so tests can point them at loopback servers.
@@ -153,7 +156,7 @@ class UdpSsdpSearch implements SsdpSearch {
         if (datagram == null || controller.isClosed) return;
         final parsed = SsdpResponse.parse(utf8.decode(datagram.data, allowMalformed: true), datagram.address.address);
         if (parsed != null) controller.add(parsed);
-      });
+      }, onError: (Object e) => debugPrint('orbit: ssdp socket failed: $e'));
       for (var round = 0; round < repeats; round++) {
         timers.add(
           Timer(gap * round, () {
@@ -180,6 +183,92 @@ class UdpSsdpSearch implements SsdpSearch {
   }
 }
 
+// ---- door by door (an iPhone) ----
+
+/// The port of one make's remote, open at an address. It is a hint, not an answer: a computer can have the same port open.
+class OpenDoor {
+  const OpenDoor(this.kind, this.address);
+
+  final TvKind kind;
+  final String address;
+}
+
+/// Something that tries the makes' own ports at every address of the home network.
+abstract interface class DoorSweep {
+  /// Yields each open door as it is found. Ends by itself, at the latest when [window] is over.
+  Stream<OpenDoor> sweep(Duration window);
+}
+
+/// [DoorSweep] over the phone's own /24. For an iPhone: iOS lets an app send multicast (SSDP) only with a permission
+/// Apple gives by hand, while asking one address at a time needs no more than the person's yes to the local network.
+class SubnetDoorSweep implements DoorSweep {
+  const SubnetDoorSweep({
+    this.ports = const BrandPorts(),
+    this.parallel = 32,
+    this.connectTimeout = const Duration(milliseconds: 450),
+    this.targets = _ownSubnet,
+  });
+
+  final BrandPorts ports;
+
+  /// How many addresses are tried at once, each at all its doors: iOS gives an app 256 open files in all.
+  final int parallel;
+
+  /// How long one door may take to open. An address nobody has never answers, so this is what a sweep mostly waits for:
+  /// 253 addresses take about 3.6 s.
+  final Duration connectTimeout;
+
+  /// The addresses to try.
+  final Future<List<String>> Function() targets;
+
+  static Future<List<String>> _ownSubnet() async {
+    final own = await LocalNetwork.wifiAddress();
+    return own == null ? const [] : LocalNetwork.neighbours(own);
+  }
+
+  @override
+  Stream<OpenDoor> sweep(Duration window) {
+    final controller = StreamController<OpenDoor>();
+    unawaited(_run(window, controller));
+    return controller.stream;
+  }
+
+  Future<void> _run(Duration window, StreamController<OpenDoor> controller) async {
+    final doors = {TvKind.samsung: ports.samsungRest, TvKind.lg: ports.lgWss, TvKind.roku: ports.roku};
+    final watch = Stopwatch()..start();
+    try {
+      final hosts = await targets();
+      var next = 0;
+      Future<void> worker() async {
+        while (next < hosts.length && watch.elapsed < window && !controller.isClosed) {
+          final host = hosts[next++];
+          await Future.wait(
+            doors.entries.map((door) async {
+              if (await _opens(host, door.value) && !controller.isClosed) controller.add(OpenDoor(door.key, host));
+            }),
+          );
+        }
+      }
+
+      await Future.wait([for (var i = 0; i < parallel && i < hosts.length; i++) worker()]);
+    } on Object catch (e) {
+      debugPrint('orbit: door sweep failed: $e');
+    } finally {
+      await controller.close();
+    }
+  }
+
+  Future<bool> _opens(String host, int port) async {
+    try {
+      final socket = await Socket.connect(host, port, timeout: connectTimeout);
+      socket.destroy();
+      return true;
+    } on Object {
+      return false;
+    }
+  }
+}
+
 // ---- mDNS ----
 
 /// The mDNS types browsed and the make each one means.
@@ -187,6 +276,10 @@ const Map<String, TvKind> kBrandServiceTypes = {
   '_androidtvremote2._tcp': TvKind.androidtv,
   '_amzn-wplay._tcp': TvKind.firetv,
 };
+
+/// AirPlay, which most Samsung, LG and Roku TVs since 2018 advertise: its TXT record says the maker and the model. Read on
+/// an iPhone, where it gives an LG its name (SSDP does that elsewhere).
+const String kAirPlayType = '_airplay._tcp';
 
 /// One mDNS advert of a TV: the service [type] it was seen on, its instance [name], its IPv4 [address], the
 /// service's [port] (null when it did not say) and its TXT records as text.
@@ -202,15 +295,19 @@ class NsdSighting {
 
 /// Something that browses several mDNS service types at once.
 abstract interface class MultiNsdBrowser {
-  /// Browses [kBrandServiceTypes] for [window] and yields each IPv4 advert as it is resolved. Ends when the window is
+  /// Browses its service types for [window] and yields each IPv4 advert as it is resolved. Ends when the window is
   /// over, after releasing the discovery.
   Stream<NsdSighting> browse(Duration window);
 }
 
-/// [MultiNsdBrowser] on Android's NsdManager through package:nsd, as `setup_scan.dart` does: every type at once, and
-/// the plugin holds Wi-Fi's multicast lock for as long as a discovery is open, so every one is stopped at the end.
+/// [MultiNsdBrowser] on Android's NsdManager or the iPhone's Bonjour, through package:nsd, as `setup_scan.dart` does:
+/// every type at once. On Android the plugin holds Wi-Fi's multicast lock for as long as a discovery is open, so every one
+/// is stopped at the end.
 class PluginMultiNsdBrowser implements MultiNsdBrowser {
-  const PluginMultiNsdBrowser();
+  const PluginMultiNsdBrowser({this.airPlay = false});
+
+  /// Reads [kAirPlayType] besides [kBrandServiceTypes].
+  final bool airPlay;
 
   @override
   Stream<NsdSighting> browse(Duration window) {
@@ -223,13 +320,13 @@ class PluginMultiNsdBrowser implements MultiNsdBrowser {
     final discoveries = <nsd.Discovery>[];
     try {
       await Future.wait(
-        kBrandServiceTypes.keys.map((type) async {
+        [...kBrandServiceTypes.keys, if (airPlay) kAirPlayType].map((type) async {
           try {
-            final discovery = await nsd.startDiscovery(type, autoResolve: true).timeout(window);
+            final discovery = await browseServices(type).timeout(window);
             discoveries.add(discovery);
             void report(nsd.Service service, nsd.ServiceStatus status) {
               if (status != nsd.ServiceStatus.found || controller.isClosed) return;
-              final address = _ipv4Of(service);
+              final address = ipv4Of(service);
               if (address == null) return;
               controller.add(
                 NsdSighting(
@@ -260,15 +357,6 @@ class PluginMultiNsdBrowser implements MultiNsdBrowser {
     }
   }
 
-  static String? _ipv4Of(nsd.Service service) {
-    for (final address in service.addresses ?? const <InternetAddress>[]) {
-      if (address.type == InternetAddressType.IPv4) return address.address;
-    }
-    final host = service.host;
-    if (host != null && InternetAddress.tryParse(host)?.type == InternetAddressType.IPv4) return host;
-    return null;
-  }
-
   static Map<String, String> _txtOf(nsd.Service service) {
     final out = <String, String>{};
     service.txt?.forEach((key, value) {
@@ -284,6 +372,14 @@ class PluginMultiNsdBrowser implements MultiNsdBrowser {
 }
 
 // ---- the search itself ----
+
+/// Where nothing may be asked of everybody at once.
+class _NoSsdp implements SsdpSearch {
+  const _NoSsdp();
+
+  @override
+  Stream<SsdpResponse> search(Duration window) => const Stream.empty();
+}
 
 String? _nonEmpty(String? value) {
   final text = value?.trim();
@@ -310,14 +406,22 @@ class BrandDiscovery implements BrandFinder {
   BrandDiscovery({
     SsdpSearch? ssdp,
     MultiNsdBrowser? nsd,
+    this.sweep,
     this.ports = const BrandPorts(),
     this.window = const Duration(seconds: 4),
     this.httpTimeout = const Duration(seconds: 2),
   }) : _ssdp = ssdp ?? const UdpSsdpSearch(),
        _nsd = nsd ?? const PluginMultiNsdBrowser();
 
+  /// The search on an iPhone: no SSDP (see [SubnetDoorSweep]), every door tried instead, and AirPlay read for the names.
+  BrandDiscovery.iPhone()
+    : this(ssdp: const _NoSsdp(), nsd: const PluginMultiNsdBrowser(airPlay: true), sweep: const SubnetDoorSweep());
+
   final SsdpSearch _ssdp;
   final MultiNsdBrowser _nsd;
+
+  /// The doors tried address by address, where SSDP may not be used.
+  final DoorSweep? sweep;
   final BrandPorts ports;
 
   /// How long SSDP and mDNS listen.
@@ -347,20 +451,39 @@ class BrandDiscovery implements BrandFinder {
       }
     }
 
-    void onSsdp(SsdpResponse response) {
-      final kind = classifySsdp(response);
-      if (kind == null || !identified.add('${kind.wire}@${response.address}')) return;
+    /// Asks the TV at one address who it is, once for each source that pointed at it.
+    void identify(String source, TvKind kind, String address, Future<_Candidate?> Function() ask) {
+      if (!identified.add('$source ${kind.wire}@$address')) return;
       pending.add(
-        _identifySsdp(kind, response).then(add, onError: (Object e) => debugPrint('orbit: identify failed: $e')),
+        ask().then((candidate) {
+          if (candidate != null) add(candidate);
+        }, onError: (Object e) => debugPrint('orbit: identify failed: $e')),
       );
     }
 
+    void onSsdp(SsdpResponse response) {
+      final kind = classifySsdp(response);
+      if (kind != null) identify('ssdp', kind, response.address, () => _identifySsdp(kind, response));
+    }
+
+    void onDoor(OpenDoor door) => identify('door', door.kind, door.address, () => _identifyDoor(door));
+
     void onNsd(NsdSighting sighting) {
+      if (sighting.type == kAirPlayType) {
+        final kind = classifyAirPlay(sighting.txt);
+        if (kind != null) identify('airplay', kind, sighting.address, () => _identifyAirPlay(kind, sighting));
+        return;
+      }
       final candidate = _fromSighting(sighting);
       if (candidate != null) add(candidate);
     }
 
-    final done = [_listen(_ssdp, onSsdp, (s) => s.search(window)), _listen(_nsd, onNsd, (s) => s.browse(window))];
+    final doors = sweep;
+    final done = [
+      _listen(_ssdp, onSsdp, (s) => s.search(window)),
+      _listen(_nsd, onNsd, (s) => s.browse(window)),
+      if (doors != null) _listen(doors, onDoor, (s) => s.sweep(window)),
+    ];
     try {
       await Future.wait(done);
       await Future.wait(pending);
@@ -395,7 +518,7 @@ class BrandDiscovery implements BrandFinder {
     }
   }
 
-  /// Two sightings of one address: the stronger wins whole; on a tie the first stays. Either way a model or MAC that
+  /// Two sightings of one address: the stronger wins whole; on a tie the first stays. Either way a model, MAC or id that
   /// only the loser knows is kept, so no source's facts are thrown away.
   static _Candidate _merge(_Candidate a, _Candidate b) {
     final winner = b.strength > a.strength ? b : a;
@@ -406,9 +529,20 @@ class BrandDiscovery implements BrandFinder {
     final sameMake = w.kind == l.kind;
     final model = w.model ?? (sameMake ? l.model : null);
     final mac = w.mac ?? (sameMake ? l.mac : null);
-    if (model == w.model && mac == w.mac) return winner;
+    final id = w.id ?? (sameMake ? l.id : null);
+    if (model == w.model && mac == w.mac && id == w.id) return winner;
     return _Candidate(
-      BrandFound(kind: w.kind, name: w.name, address: w.address, port: w.port, model: model, mac: mac),
+      BrandFound(
+        kind: w.kind,
+        name: w.name,
+        address: w.address,
+        port: w.port,
+        model: model,
+        mac: mac,
+        id: id,
+        software: w.software,
+        inches: w.inches,
+      ),
       winner.strength,
     );
   }
@@ -430,8 +564,15 @@ class BrandDiscovery implements BrandFinder {
     final service = _nonEmpty(s.name);
     switch (kind) {
       case TvKind.androidtv:
+        // TXT `bt` is the MAC address the TV's certificate names too (AndroidTv.macOf; Home Assistant knows a TV by both).
         return _Candidate(
-          BrandFound(kind: kind, name: service ?? 'Android TV', address: s.address, port: s.port ?? ports.androidTv),
+          BrandFound(
+            kind: kind,
+            name: service ?? 'Android TV',
+            address: s.address,
+            port: s.port ?? ports.androidTv,
+            mac: _nonEmpty(s.txt['bt']),
+          ),
           _Candidate.advert,
         );
       case TvKind.firetv:
@@ -450,6 +591,76 @@ class BrandDiscovery implements BrandFinder {
       case TvKind.lg:
       case TvKind.roku:
         return null;
+    }
+  }
+
+  // ---- AirPlay and open doors ----
+
+  /// The make in an AirPlay advert's TXT record (`manufacturer`), or null for a maker whose TVs are found another way, or
+  /// not at all. It says nothing of what the thing is: a soundbar has the same maker.
+  static TvKind? classifyAirPlay(Map<String, String> txt) {
+    final maker = txt['manufacturer']?.trim().toLowerCase() ?? '';
+    if (maker.startsWith('samsung')) return TvKind.samsung;
+    if (RegExp(r'^lge?\b').hasMatch(maker)) return TvKind.lg;
+    if (maker.startsWith('roku')) return TvKind.roku;
+    return null;
+  }
+
+  /// A TV an AirPlay advert points at: it counts only if the make's own door answers there (a soundbar has none). An LG
+  /// says its name and model nowhere else to a phone it has not met.
+  Future<_Candidate?> _identifyAirPlay(TvKind kind, NsdSighting s) async {
+    if (kind != TvKind.lg) return _identifyDoor(OpenDoor(kind, s.address));
+    if (await _probeLg(s.address) == null) return null;
+    final model = _nonEmpty(s.txt['model']);
+    return _Candidate(
+      BrandFound(
+        kind: kind,
+        name: _lgName(s.name) ?? _makeName(kind),
+        address: s.address,
+        port: ports.lgWss,
+        model: model != null && model.contains(RegExp(r'\d')) ? model : null,
+      ),
+      _Candidate.confirmed,
+    );
+  }
+
+  /// An open door is a TV only when what is behind it answers as that make's TVs do.
+  Future<_Candidate?> _identifyDoor(OpenDoor door) async {
+    final BrandFound? found;
+    switch (door.kind) {
+      case TvKind.samsung:
+        found = await _samsungInfo(door.address);
+      case TvKind.roku:
+        found = await _rokuInfo(door.address);
+      case TvKind.lg:
+        if (!await _lgAnswers(door.address)) return null;
+        // It does not say its name here: an advert that does ([_identifyAirPlay]) wins over this.
+        return _Candidate(
+          BrandFound(kind: door.kind, name: _makeName(door.kind), address: door.address, port: ports.lgWss),
+          _Candidate.advert,
+        );
+      case TvKind.androidtv:
+      case TvKind.firetv:
+        found = null;
+    }
+    return found == null ? null : _Candidate(found, _Candidate.confirmed);
+  }
+
+  /// Whether webOS answers on the secure port: a WebSocket at its root, behind the TV's own certificate. Nothing is asked
+  /// for, so the TV shows nothing. (A web developer's computer may have the same port open, without all that.)
+  Future<bool> _lgAnswers(String host) async {
+    final client = HttpClient()
+      ..connectionTimeout = httpTimeout
+      ..badCertificateCallback = (_, _, _) => true;
+    WebSocket? socket;
+    try {
+      socket = await WebSocket.connect('wss://$host:${ports.lgWss}/', customClient: client).timeout(httpTimeout);
+      return true;
+    } on Object {
+      return false;
+    } finally {
+      unawaited(socket?.close());
+      client.close(force: true);
     }
   }
 
@@ -543,11 +754,26 @@ class BrandDiscovery implements BrandFinder {
     if (name == null) return null;
     return BrandFound(
       kind: TvKind.lg,
-      name: name,
+      name: _lgName(name) ?? _makeName(TvKind.lg),
       address: r.address,
       port: ports.lgWss,
-      model: _xmlTag(xml, 'modelName') ?? _xmlTag(xml, 'modelNumber'),
+      model: _lgModel(xml, name),
+      // USN is "uuid:<the set's own>::<what it answers for>".
+      id: RegExp(r'^uuid:[^:]+').firstMatch(r.usn)?.group(0),
     );
+  }
+
+  /// "[LG] webOS TV OLED55C3PSA", the name of a TV nobody renamed, in fewer words; any other name as it is.
+  static String? _lgName(String name) => _nonEmpty(name.replaceFirst(RegExp(r'^\[LG\]\s*(webOS TV\s*)?'), 'LG '));
+
+  /// The set's own model ("OLED55C3PSA"). webOS calls every set "LG Smart TV" in modelName and keeps the model in
+  /// modelNumber; it is also in the name of a TV nobody renamed ("[LG] webOS TV OLED55C3PSA").
+  static String? _lgModel(String xml, String name) {
+    for (final tag in ['modelName', 'modelNumber']) {
+      final text = _xmlTag(xml, tag);
+      if (text != null && text.contains(RegExp(r'\d'))) return text;
+    }
+    return RegExp(r'\b[A-Z]*\d{2,3}[A-Z][A-Z0-9]{3,}\b').firstMatch(name)?.group(0);
   }
 
   /// Roku: `GET /query/device-info` on the ECP port.
@@ -562,6 +788,9 @@ class BrandDiscovery implements BrandFinder {
       address: address,
       port: ports.roku,
       model: _xmlTag(xml, 'model-name'),
+      id: _xmlTag(xml, 'serial-number'),
+      software: _xmlTag(xml, 'software-version'),
+      inches: int.tryParse(_xmlTag(xml, 'screen-size') ?? ''),
     );
   }
 

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="quick_widget">Гучність, звук, відтворення й сон, не відкриваючи Orbit</string>
+    <string name="quick_open">Відкрити пульт</string>
+    <string name="quick_choose">Виберіть свій телевізор в Orbit</string>
+    <string name="quick_no_tv">Відкрийте Orbit, щоб знову під’єднати телевізор</string>
+    <string name="quick_away">Телевізор не відповідає</string>
+    <string name="quick_cannot">Цей телевізор так не вміє</string>
+    <string name="volume_down">Тихіше</string>
+    <string name="mute">Вимкнути звук</string>
+    <string name="volume_up">Гучніше</string>
+    <string name="play">Відтворити або призупинити</string>
+    <string name="sleep">Сон</string>
+</resources>

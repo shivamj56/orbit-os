@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The remote on the phone's home screen (RemoteWidget.kt): one row, four cells wide. It redraws only when something
+     changed, never by the clock. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:description="@string/quick_widget"
+    android:initialLayout="@layout/remote_widget"
+    android:minWidth="250dp"
+    android:minHeight="50dp"
+    android:minResizeWidth="220dp"
+    android:previewLayout="@layout/remote_widget"
+    android:resizeMode="horizontal"
+    android:targetCellWidth="4"
+    android:targetCellHeight="1"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen"
+    tools:targetApi="s" />

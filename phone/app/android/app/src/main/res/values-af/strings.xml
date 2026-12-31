@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="quick_widget">Volume, demp, speel en slaap sonder om Orbit oop te maak</string>
+    <string name="quick_open">Maak die afstandsbeheer oop</string>
+    <string name="quick_choose">Kies jou TV in Orbit</string>
+    <string name="quick_no_tv">Maak Orbit oop om die TV weer saam te bind</string>
+    <string name="quick_away">Die TV antwoord nie</string>
+    <string name="quick_cannot">Hierdie TV kan dit nie doen nie</string>
+    <string name="volume_down">Volume af</string>
+    <string name="mute">Demp</string>
+    <string name="volume_up">Volume op</string>
+    <string name="play">Speel of onderbreek</string>
+    <string name="sleep">Slaap</string>
+</resources>

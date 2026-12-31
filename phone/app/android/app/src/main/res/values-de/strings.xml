@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="quick_widget">Lautstärke, Stummschalten, Wiedergabe und Ruhemodus, ohne Orbit zu öffnen</string>
+    <string name="quick_open">Fernbedienung öffnen</string>
+    <string name="quick_choose">Wähle deinen Fernseher in Orbit aus</string>
+    <string name="quick_no_tv">Öffne Orbit, um den Fernseher neu zu koppeln</string>
+    <string name="quick_away">Der Fernseher antwortet nicht</string>
+    <string name="quick_cannot">Dieser Fernseher kann das nicht</string>
+    <string name="volume_down">Leiser</string>
+    <string name="mute">Stummschalten</string>
+    <string name="volume_up">Lauter</string>
+    <string name="play">Wiedergabe oder Pause</string>
+    <string name="sleep">Ruhemodus</string>
+</resources>

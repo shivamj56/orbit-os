@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="quick_widget">Äänenvoimakkuus, mykistys, toisto ja uniajastin avaamatta Orbitia</string>
+    <string name="quick_open">Avaa kaukosäädin</string>
+    <string name="quick_choose">Valitse TV:si Orbitissa</string>
+    <string name="quick_no_tv">Avaa Orbit ja muodosta TV:n laitepari uudelleen</string>
+    <string name="quick_away">TV ei vastaa</string>
+    <string name="quick_cannot">Tämä TV ei pysty siihen</string>
+    <string name="volume_down">Hiljennä</string>
+    <string name="mute">Mykistä</string>
+    <string name="volume_up">Voimista</string>
+    <string name="play">Toista tai keskeytä</string>
+    <string name="sleep">Uni</string>
+</resources>

@@ -61,6 +61,12 @@ class FakeDevice {
   /// While set, shell answers wait for it (the commands are still logged on arrival).
   Completer<void>? hold;
 
+  /// The plug is out: it takes nothing and says nothing any more, and nobody closes the connection.
+  bool gone = false;
+
+  /// Why it does not take a file, said before the file is all there.
+  String? refusesFile;
+
   String? pushPath;
   final BytesBuilder pushed = BytesBuilder(copy: false);
 
@@ -77,6 +83,7 @@ class FakeDevice {
   static const int _clse = 0x45534c43;
 
   void _onHostBytes(Uint8List chunk) {
+    if (gone) return;
     _buffer.add(chunk);
     final data = _buffer.takeBytes();
     var offset = 0;
@@ -162,9 +169,17 @@ class FakeDevice {
         pushPath = target.substring(0, target.lastIndexOf(','));
         // The push is on the device before the install command that follows it.
         commands.add('push $pushPath');
+        final why = refusesFile;
+        if (why != null) {
+          final fail = BytesBuilder()
+            ..add(ascii.encode('FAIL'))
+            ..add(Uint8List(4)..buffer.asByteData().setUint32(0, why.length, Endian.little))
+            ..add(ascii.encode(why));
+          _send(_wrte, _syncRemote!, _syncHost!, fail.toBytes());
+        }
       case 'DATA':
         pushed.add(payload.sublist(8, 8 + len));
-      case 'DONE':
+      case 'DONE' when refusesFile == null:
         final okay = BytesBuilder()
           ..add(ascii.encode('OKAY'))
           ..add(Uint8List(4));
@@ -239,6 +254,21 @@ void main() {
       await rig.tv.close();
     });
 
+    test('it says when the TV asks: once for a new phone, never for one it knows or while it is off', () async {
+      Future<int> asked(Rig rig) async {
+        var asked = 0;
+        rig.tv.onPrompt = () => asked++;
+        await rig.tv.connect().then<void>((_) {}, onError: (Object _) {});
+        await rig.tv.close();
+        return asked;
+      }
+
+      expect(await asked(Rig()), 1);
+      expect(await asked(Rig(auth: 'hang', allowWait: const Duration(milliseconds: 50))), 1);
+      expect(await asked(Rig(auth: 'known')), 0);
+      expect(await asked(Rig()..dialError = TimeoutException('no answer')), 0);
+    });
+
     test('another maker is not Amazon', () async {
       final rig = Rig(answers: {'getprop ro.product.manufacturer': 'TCL\n'});
       await rig.tv.connect();
@@ -259,6 +289,8 @@ void main() {
         Cap.power,
         Cap.settings,
         Cap.nowPlaying,
+        Cap.open,
+        Cap.search,
       });
     });
 
@@ -553,6 +585,45 @@ void main() {
     });
   });
 
+  group('open', () {
+    const view = 'am start -a android.intent.action.VIEW -d ';
+
+    test('a YouTube link goes to YouTube; without YouTube, and for any other link, to whatever opens it', () async {
+      final rig = Rig();
+      await rig.tv.connect();
+      expect(await rig.tv.open(Uri.parse('https://youtu.be/dQw4w9WgXcQ')), Opened.youTube);
+      expect(await rig.tv.open(Uri.parse("https://example.com/it's?a=1&b=2")), Opened.link);
+      expect(rig.sent, [
+        "$view'https://www.youtube.com/watch?v=dQw4w9WgXcQ' -p com.amazon.firetv.youtube 2>&1",
+        "$view'https://example.com/it'\\''s?a=1&b=2' 2>&1",
+      ]);
+
+      final bare = Rig(
+        answers: {
+          "$view'https://www.youtube.com/watch?v=dQw4w9WgXcQ' -p com.amazon.firetv.youtube 2>&1":
+              'Starting: Intent { … }\nError: Activity not started, unable to resolve Intent { … }\n',
+        },
+      );
+      await bare.tv.connect();
+      expect(await bare.tv.open(Uri.parse('https://youtu.be/dQw4w9WgXcQ')), Opened.link);
+    });
+
+    test('search opens YouTube\'s results, quoted for the shell', () async {
+      final rig = Rig();
+      await rig.tv.connect();
+      expect(await rig.tv.search("it's raga; reboot"), Opened.youTube);
+      expect(rig.sent, [
+        "$view'https://www.youtube.com/results?search_query=it'\\''s%20raga%3B%20reboot' -p com.amazon.firetv.youtube 2>&1",
+      ]);
+    });
+
+    test('nothing on the TV opens it: said in words', () async {
+      final rig = Rig(answers: {"$view'https://example.com/' 2>&1": 'Error: Activity not started\n'});
+      await rig.tv.connect();
+      await expectLater(rig.tv.open(Uri.parse('https://example.com/')), throwsA(isA<BrandError>()));
+    });
+  });
+
   group('launch', () {
     // What monkey prints on a Fire TV: success ends with these two lines; a refusal is a "** " line and nothing else.
     const injected =
@@ -702,6 +773,25 @@ void main() {
       await rig.tv.close();
     });
 
+    test('a file the TV does not take: its own reason, and the connection stays', () async {
+      final rig = Rig();
+      await rig.tv.connect();
+      rig.device.refusesFile = 'No space left on device';
+      await expectLater(
+        rig.tv.installApk(apk, 'orbit-live.apk'),
+        throwsA(
+          isA<BrandError>().having(
+            (e) => e.message,
+            'message',
+            'The TV would not take the file: No space left on device',
+          ),
+        ),
+      );
+      expect(rig.tv.isOpen, isTrue);
+      expect(rig.sent, ['push $path', 'rm -f $path']);
+      await rig.tv.close();
+    });
+
     test('a file name with a path or odd characters is refused', () async {
       final rig = Rig();
       await rig.tv.connect();
@@ -733,6 +823,22 @@ void main() {
       expect(closed, 1);
       await rig.tv.key('back');
       expect(rig.dials.length, 2);
+      await rig.tv.close();
+    });
+
+    // Takes the 10 s a silent TV is given.
+    test('a TV that went without a word: the press ends as unreachable, and the next one connects again', () async {
+      final rig = Rig(auth: 'known');
+      var closed = 0;
+      rig.tv.onClosed = () => closed++;
+      await rig.tv.connect();
+      rig.device.gone = true;
+      await expectLater(rig.tv.key('up'), throwsA(isA<BrandUnreachable>()));
+      expect(rig.tv.isOpen, isFalse);
+      expect(closed, 1);
+      await rig.tv.key('home');
+      expect(rig.dials.length, 2);
+      expect(rig.sent, ['input keyevent 3']);
       await rig.tv.close();
     });
 

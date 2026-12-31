@@ -2,8 +2,8 @@ name: orbit
 description: "Orbit: the phone remote for the Family room TV. A full-screen WebView (phone/ui) over a Flutter bridge."
 publish_to: 'none'
 
-# versionName+versionCode on Android.
-version: 1.6.0+9
+# versionName+versionCode on Android; CFBundleShortVersionString+CFBundleVersion on an iPhone.
+version: 1.8.0+14
 
 environment:
   sdk: ^3.13.7
@@ -16,7 +16,7 @@ dependencies:
     sdk: flutter
   # SHA-256 for pairing with Android TVs (Google's remote protocol; tv/brands/android_tv.dart).
   crypto: ^3.0.8
-  # Token and the chosen TV, under a key in the Android Keystore.
+  # Token and the chosen TV, under a key in the Android Keystore (the Keychain on an iPhone).
   flutter_secure_storage: ^11.2.0
   # The TV's door: plain HTTP/1.1 on the home Wi-Fi.
   google_sign_in: ^7.2.0
@@ -24,7 +24,8 @@ dependencies:
   # Google Play's own review sheet, asked for once in the app's life, after a trial (phone/SPEC.md, "Asking for a
   # review").
   in_app_review: ^2.0.12
-  # Finding the TV's `_orbit._tcp` advert (Android NsdManager; the plugin holds the multicast lock itself).
+  # Finding the TV's `_orbit._tcp` advert (Android NsdManager, the plugin holds the multicast lock itself; Bonjour on an
+  # iPhone, whose Info.plist names the service types).
   nsd: ^5.0.1
   # Orbit Setup keeps one record per TV in app support storage.
   path_provider: ^2.1.5
@@ -33,6 +34,8 @@ dependencies:
   webview_flutter: ^4.14.1
   # Android-only WebView settings: overscroll, text zoom, media without a gesture, insets.
   webview_flutter_android: ^4.14.1
+  # iPhone-only WebView settings: media without a gesture, the inspector in debug builds, no link previews.
+  webview_flutter_wkwebview: ^3.27.2
 
 dev_dependencies:
   flutter_test:
@@ -49,5 +52,11 @@ flutter:
     # The page's translations, one JSON file per language (phone/SPEC.md, "Languages"), also copied by tool/sync_ui.sh.
     - assets/ui/locales/
     # The TV-side install bundle (both launcher APKs and the two scripts), copied by tool/sync_setup.sh before a
-    # build. Git-ignored (the APKs must not be committed); the directory is populated by that tool.
-    - assets/setup/
+    # build. Git-ignored (the APKs must not be committed); the directory is populated by that tool. Each file by name:
+    # Orbit Live TV goes into the Android app only (App Review asks for the right to every channel an app brings).
+    - assets/setup/orbit-home.apk
+    - path: assets/setup/orbit-live.apk
+      platforms:
+        - android
+    - assets/setup/orbit-setup.sh.gzip
+    - assets/setup/orbit-undo.sh.gzip

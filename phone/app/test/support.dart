@@ -1,6 +1,7 @@
 // Fakes and helpers shared by the tests: no platform channels, real sockets on 127.0.0.1 only.
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:orbit/native/native_host.dart';
 import 'package:orbit/tv/discovery.dart';
@@ -41,6 +42,24 @@ class FakeNsd implements NsdBrowser {
 }
 
 class FakeNative implements NativeHost {
+  FakeNative({this.platform = 'android'})
+    : hasVolumeKeys = platform == 'android',
+      carriesLiveTv = platform == 'android',
+      signInWays = platform == 'ios' ? const ['apple', 'google'] : const ['google'],
+      quick = platform == 'ios' ? const [] : const ['tile', 'widget'];
+
+  @override
+  final String platform;
+
+  @override
+  final bool hasVolumeKeys;
+
+  @override
+  final bool carriesLiveTv;
+
+  @override
+  final List<String> signInWays;
+
   void Function(String dir)? volumeKeyHandler;
   final List<bool> volumeKeys = [];
   final List<bool> keepAwake = [];
@@ -53,6 +72,71 @@ class FakeNative implements NativeHost {
 
   @override
   Future<void> setVolumeKeys(bool on) async => volumeKeys.add(on);
+
+  /// What the phone can do about listening, what the next listen hears, and the ones asked for.
+  String? voiceKind = 'system';
+  List<String> hears = const [];
+  Object? listenFails;
+  final List<String> listened = [];
+  int listeningStopped = 0;
+  void Function(String words, double level)? hearingHandler;
+
+  @override
+  Future<String?> voice() async => voiceKind;
+
+  @override
+  Future<List<String>> listen(String language, {String? prompt}) async {
+    listened.add('$language|${prompt ?? ''}');
+    final fails = listenFails;
+    if (fails != null) throw fails;
+    return hears;
+  }
+
+  @override
+  Future<void> stopListening() async => listeningStopped++;
+
+  @override
+  set onHearing(void Function(String words, double level)? handler) => hearingHandler = handler;
+
+  /// The picture the next pick gives (null: none chosen), or the failure it ends with.
+  Uint8List? photo;
+  PhotoFailure? photoFails;
+
+  @override
+  Future<Uint8List?> pickPhoto() async {
+    final fails = photoFails;
+    if (fails != null) throw fails;
+    return photo;
+  }
+
+  final List<String> quick;
+  final List<String> quickAdded = [];
+  final List<String?> quickTvs = [];
+
+  @override
+  Future<List<String>> quickAdds() async => quick;
+
+  @override
+  Future<bool> addQuick(String what) async {
+    quickAdded.add(what);
+    return true;
+  }
+
+  @override
+  Future<void> setQuickTv(String? name) async => quickTvs.add(name);
+
+  void Function()? sharedHandler;
+  Shared? shared;
+
+  @override
+  set onShared(void Function()? handler) => sharedHandler = handler;
+
+  @override
+  Future<Shared?> takeShared() async {
+    final given = shared;
+    shared = null;
+    return given;
+  }
 
   @override
   Future<void> setKeepAwake(bool on) async => keepAwake.add(on);

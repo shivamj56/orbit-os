@@ -31,8 +31,9 @@ class DriveError implements Exception {
 
 /// Access tokens for drive.appdata, for the Google account Orbit is signed in with.
 abstract interface class DriveAuthorizer {
-  /// A token for [email]'s Drive; Google's sheet asks the first time. With [prompt] false nothing is shown, and null
-  /// means Drive was never allowed for Orbit (so Orbit has nothing there). Throws [DriveError].
+  /// A token for [email]'s Drive; Google's sheet asks the first time. With [prompt] false Drive is not asked for, and null
+  /// means it was never allowed for Orbit (so Orbit has nothing there); only which account it is may still be asked.
+  /// Throws [DriveError].
   Future<String?> accessToken(String email, {bool prompt = true});
 
   /// Google said [token] is no good any more: the next [accessToken] gets a new one.

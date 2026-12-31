@@ -180,6 +180,9 @@ void main() {
         Cap.launch,
         Cap.apps,
         Cap.nowPlaying,
+        Cap.open,
+        Cap.source,
+        Cap.search,
       });
       await expectLater(tv.key(RemoteKey.ok), throwsA(isA<BrandUnreachable>()));
       await expectLater(tv.state(), throwsA(isA<BrandUnreachable>()));
@@ -333,9 +336,12 @@ void main() {
         RemoteKey.recents: 187,
         RemoteKey.settings: 176,
         RemoteKey.mute: 164,
+        RemoteKey.source: 178,
         RemoteKey.volumeUp: 24,
         RemoteKey.volumeDown: 25,
         RemoteKey.playPause: 85,
+        RemoteKey.play: 126,
+        RemoteKey.pause: 127,
         RemoteKey.next: 87,
         RemoteKey.previous: 88,
         RemoteKey.forward: 90,
@@ -374,6 +380,26 @@ void main() {
         'market://launch?id=org.xbmc.kodi',
       );
       await expectLater(tv.launch(' '), throwsA(isA<BrandError>()));
+    });
+
+    test('open: a video as its plain watch page, any other link as it is', () async {
+      final (fake, tv) = await connected();
+      expect(await tv.open(Uri.parse('https://youtu.be/dQw4w9WgXcQ?si=x&t=90')), Opened.youTube);
+      expect(
+        ProtoMessage.decode(await fake.nextFromPhone()).message(90)!.string(1),
+        'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=90',
+      );
+      expect(await tv.open(Uri.parse('https://www.hotstar.com/in/x')), Opened.link);
+      expect(ProtoMessage.decode(await fake.nextFromPhone()).message(90)!.string(1), 'https://www.hotstar.com/in/x');
+    });
+
+    test('search opens YouTube\'s results, whatever was asked', () async {
+      final (fake, tv) = await connected();
+      expect(await tv.search('evening raga & more'), Opened.youTube);
+      expect(
+        ProtoMessage.decode(await fake.nextFromPhone()).message(90)!.string(1),
+        'https://www.youtube.com/results?search_query=evening%20raga%20%26%20more',
+      );
     });
 
     test('the fixed app list, sorted by label, opened by link', () async {

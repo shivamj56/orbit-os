@@ -31,6 +31,9 @@ class _AdbAuth {
 const int _adbVersion = 0x01000000;
 const int _adbMaxData = 256 * 1024;
 
+/// What the person reads when the connection went in the middle of something.
+const String _connectionLost = 'The connection to the TV closed.';
+
 /// The app's RSA key, used only through these two operations so the protocol code holds no key material.
 abstract interface class AdbCrypto {
   /// The 20-byte AUTH token signed as ADB expects: PKCS#1 v1.5 over the SHA-1 DigestInfo of the token (256 bytes for
@@ -41,7 +44,7 @@ abstract interface class AdbCrypto {
   Future<String> publicKey();
 }
 
-/// Why opening the ADB connection did not work, in the words phone/SPEC.md's `setupConnect` uses.
+/// Why the ADB connection did not open, or what ended it since, in the words phone/SPEC.md's `setupConnect` uses.
 class AdbFailure implements Exception {
   const AdbFailure(this.reason, this.message);
 
@@ -294,7 +297,7 @@ class AdbConnection {
     if (_closed) return;
     _closed = true;
     for (final stream in _streams.values.toList()) {
-      stream._remoteClosed();
+      stream._remoteClosed(cut: true);
     }
     _streams.clear();
   }
@@ -319,24 +322,35 @@ class AdbConnection {
     _transport.add(AdbMessage(command, arg0, arg1, payload ?? Uint8List(0)).toBytes());
   }
 
-  /// Opens a stream to [service] (for example `shell:pm list packages` or `sync:`) and waits for the device's OKAY.
-  Future<_AdbStream> _openStream(String service) async {
-    if (_closed) throw const AdbFailure('refused', 'The debugging connection is closed.');
+  /// Says a word the device lets pass (closing a stream that never was). A TV that has started again since does not know this
+  /// connection any more, and says so by ending it.
+  void nudge() => _send(AdbCommand.clse, 0, 0);
+
+  /// How long the device may take to accept a stream. It does so at once, whatever the command itself then takes.
+  static const Duration _openWait = Duration(seconds: 10);
+
+  /// Opens a stream to [service] (for example `shell:pm list packages` or `sync:`) and waits for the device's OKAY. A device
+  /// that says nothing for [wait] is gone without a word (its plug, the Wi-Fi): the connection ends.
+  Future<_AdbStream> _openStream(String service, {Duration wait = _openWait, bool sync = false}) async {
+    if (_closed) throw const AdbFailure('unreachable', _connectionLost);
     final localId = _nextLocalId++;
-    final stream = _AdbStream(this, localId);
+    final stream = _AdbStream(this, localId, sync: sync);
     _streams[localId] = stream;
     _send(AdbCommand.open, localId, 0, Uint8List.fromList([...utf8.encode(service), 0]));
-    await stream._openedFuture;
+    await stream._openedFuture.timeout(wait, onTimeout: close);
+    if (stream.cut) throw const AdbFailure('unreachable', _connectionLost);
     return stream;
   }
 
   /// Runs [cmd] through a legacy shell and returns its whole output (stdout and stderr together), at most [maxOut]
   /// bytes.
   Future<String> shell(String cmd, {Duration? timeout, int maxOut = 512 * 1024}) async {
-    final stream = await _openStream('shell:$cmd');
+    final wait = timeout == null || timeout > _openWait ? _openWait : timeout;
+    final stream = await _openStream('shell:$cmd', wait: wait);
     final out = BytesBuilder(copy: false);
     var over = false;
-    stream.output.listen((chunk) {
+    // Until the output ends, not only the stream: a short answer can come together with its end, and is read after it.
+    final run = stream.output.forEach((chunk) {
       if (over) return;
       if (out.length + chunk.length > maxOut) {
         out.add(chunk.sublist(0, maxOut - out.length));
@@ -345,18 +359,19 @@ class AdbConnection {
         out.add(chunk);
       }
     });
-    final run = stream.closed;
     await (timeout == null ? run : run.timeout(timeout, onTimeout: () => stream.close()));
+    if (stream.cut) throw const AdbFailure('unreachable', _connectionLost);
     return utf8.decode(out.takeBytes(), allowMalformed: true);
   }
 
   /// Runs [cmd] through a legacy shell, calling [onLine] for each complete output line as it arrives, and returns the
   /// shell's exit code. The command is sent as `<cmd>; echo @orbit-exit $?`, and the sentinel line gives the code and
-  /// is not passed to [onLine].
+  /// is not passed to [onLine]. Throws [AdbFailure] when the connection went before that line: how the command ended is not
+  /// known then.
   Future<int> run(String cmd, void Function(String line) onLine) async {
     final stream = await _openStream('shell:$cmd; echo @orbit-exit \$?');
     var buffer = '';
-    var exit = -1;
+    int? exit;
     void take(String line) {
       const marker = '@orbit-exit ';
       final at = line.indexOf(marker);
@@ -369,7 +384,7 @@ class AdbConnection {
       onLine(line);
     }
 
-    stream.output.listen((chunk) {
+    await stream.output.forEach((chunk) {
       buffer += utf8.decode(chunk, allowMalformed: true);
       while (true) {
         final nl = buffer.indexOf('\n');
@@ -378,14 +393,14 @@ class AdbConnection {
         buffer = buffer.substring(nl + 1);
       }
     });
-    await stream.closed;
     if (buffer.trim().isNotEmpty) take(buffer.replaceAll('\r', ''));
-    return exit;
+    if (exit == null && stream.cut) throw const AdbFailure('unreachable', _connectionLost);
+    return exit ?? -1;
   }
 
   /// Sync-pushes [bytes] to [path] on the device with file mode [mode] (0644), the number of bytes written back.
   Future<int> push(Uint8List bytes, String path, {int mode = 0x1a4}) async {
-    final stream = await _openStream('sync:');
+    final stream = await _openStream('sync:', sync: true);
     try {
       final target = '$path,$mode';
       await stream.writeAll(_syncPacket('SEND', Uint8List.fromList(utf8.encode(target))));
@@ -397,10 +412,9 @@ class AdbConnection {
       final doneAt = ByteData(8);
       doneAt.setUint32(0, _syncId('DONE'), Endian.little);
       doneAt.setUint32(4, DateTime.now().millisecondsSinceEpoch ~/ 1000, Endian.little);
-      // Start waiting for the device's sync reply before DONE goes out, so it is never missed in the race.
-      final replyFuture = stream.readAtLeast(8);
       await stream.writeAll(doneAt.buffer.asUint8List());
-      final reply = await replyFuture;
+      final reply = await stream.readAtLeast(8);
+      if (reply.length < 8) throw const AdbFailure('unreachable', _connectionLost);
       final id = ByteData.sublistView(reply, 0, 4).getUint32(0, Endian.little);
       if (id != _syncId('OKAY')) {
         final length = ByteData.sublistView(reply, 4, 8).getUint32(0, Endian.little);
@@ -439,7 +453,7 @@ class AdbConnection {
     }
     _closed = true;
     for (final stream in _streams.values.toList()) {
-      stream._remoteClosed();
+      stream._remoteClosed(cut: true);
     }
     _streams.clear();
     await _subscription?.cancel();
@@ -451,14 +465,17 @@ class AdbConnection {
 
 /// One ADB stream (a shell, a sync). Flow control: the device OKAYs each WRTE it takes, so the next WRTE waits for it.
 class _AdbStream {
-  _AdbStream(this._connection, this.localId);
+  _AdbStream(this._connection, this.localId, {this.sync = false});
 
   final AdbConnection _connection;
   final int localId;
+
+  /// A sync stream: all the device says is kept for [readAtLeast], also what it says before anybody asks (it refuses a file
+  /// while that is still on its way). A shell's goes to [output].
+  final bool sync;
   int remoteId = 0;
 
   final Completer<void> _opened = Completer<void>();
-  final Completer<void> _closed = Completer<void>();
   final StreamController<Uint8List> _output = StreamController<Uint8List>();
   final BytesBuilder _readBuffer = BytesBuilder(copy: false);
   Completer<void>? _writeAck;
@@ -466,13 +483,13 @@ class _AdbStream {
   int _readWant = 0;
   bool _done = false;
 
+  /// The connection went while this stream was open: what came may be half an answer, and must not pass for a whole one.
+  bool cut = false;
+
   Future<void> get _openedFuture => _opened.future;
 
-  /// The bytes the device sent on this stream.
+  /// The bytes the device sent on this stream; it ends when the stream closes (the device's CLSE, or [close]).
   Stream<Uint8List> get output => _output.stream;
-
-  /// Completes when the stream closes (the device's CLSE, or [close]).
-  Future<void> get closed => _closed.future;
 
   void _onOkay(int remote) {
     if (_opened.isCompleted) {
@@ -487,22 +504,29 @@ class _AdbStream {
 
   void _received(Uint8List payload) {
     if (_done) return;
-    if (_readWaiter != null) {
+    if (sync) {
       _readBuffer.add(payload);
-      if (_readBuffer.length >= _readWant && !_readWaiter!.isCompleted) _readWaiter!.complete();
+      final waiter = _readWaiter;
+      if (waiter != null && _readBuffer.length >= _readWant && !waiter.isCompleted) waiter.complete();
       return;
     }
     if (!_output.isClosed) _output.add(payload);
   }
 
-  /// Writes [bytes] to the device, chunked to its maxData, each chunk waiting for the OKAY before the next.
+  /// How long the device may take over one chunk. A slow TV writes it down in a second or two; one that says nothing for
+  /// this long is gone without a word.
+  static const Duration _ackWait = Duration(seconds: 30);
+
+  /// Writes [bytes] to the device, chunked to its maxData, each chunk waiting for the OKAY before the next. Stops when the
+  /// stream closes: no OKAY comes any more, and [readAtLeast] has what the device said about it, if anything.
   Future<void> writeAll(Uint8List bytes) async {
     final max = _connection.maxData;
     for (var at = 0; at < bytes.length || (at == 0 && bytes.isEmpty); at += max) {
+      if (_done) return;
       final end = at + max < bytes.length ? at + max : bytes.length;
       final ack = _writeAck = Completer<void>();
       _connection._send(AdbCommand.wrte, localId, remoteId, Uint8List.sublistView(bytes, at, end));
-      await ack.future;
+      await ack.future.timeout(_ackWait, onTimeout: _connection.close);
       if (bytes.isEmpty) break;
     }
   }
@@ -522,16 +546,16 @@ class _AdbStream {
     return _readBuffer.takeBytes();
   }
 
-  void _remoteClosed() {
+  void _remoteClosed({bool cut = false}) {
     if (_done) return;
     _done = true;
+    this.cut = cut;
     _connection._removeStream(localId);
     if (!_opened.isCompleted) _opened.complete();
     _writeAck?.complete();
     _writeAck = null;
     if (_readWaiter != null && !_readWaiter!.isCompleted) _readWaiter!.complete();
     if (!_output.isClosed) unawaited(_output.close());
-    if (!_closed.isCompleted) _closed.complete();
   }
 
   /// Closes our side of the stream.

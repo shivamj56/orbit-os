@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="quick_widget">Orbit తెరవకుండానే వాల్యూమ్, మ్యూట్, ప్లే, స్లీప్</string>
+    <string name="quick_open">రిమోట్‌ను తెరువు</string>
+    <string name="quick_choose">Orbitలో మీ టీవీని ఎంచుకోండి</string>
+    <string name="quick_no_tv">టీవీని మళ్లీ పెయిర్ చేయడానికి Orbit తెరవండి</string>
+    <string name="quick_away">టీవీ స్పందించడం లేదు</string>
+    <string name="quick_cannot">ఈ టీవీలో ఇది చేయలేరు</string>
+    <string name="volume_down">వాల్యూమ్ తగ్గించు</string>
+    <string name="mute">మ్యూట్ చేయి</string>
+    <string name="volume_up">వాల్యూమ్ పెంచు</string>
+    <string name="play">ప్లే చేయండి లేదా పాజ్ చేయండి</string>
+    <string name="sleep">స్లీప్</string>
+</resources>

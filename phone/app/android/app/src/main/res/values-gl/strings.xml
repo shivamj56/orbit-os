@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="quick_widget">Volume, silencio, reprodución e suspensión sen abrir Orbit</string>
+    <string name="quick_open">Abrir o mando a distancia</string>
+    <string name="quick_choose">Escolle o teu televisor en Orbit</string>
+    <string name="quick_no_tv">Abre Orbit para emparellar de novo o televisor</string>
+    <string name="quick_away">O televisor non responde</string>
+    <string name="quick_cannot">Este televisor non pode facer iso</string>
+    <string name="volume_down">Baixar o volume</string>
+    <string name="mute">Silenciar</string>
+    <string name="volume_up">Subir o volume</string>
+    <string name="play">Reproducir ou poñer en pausa</string>
+    <string name="sleep">Suspender</string>
+</resources>

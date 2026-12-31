@@ -1,9 +1,9 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:nsd/nsd.dart' as nsd;
 
+import 'bonjour.dart';
 import 'models.dart';
 import 'subnet_scan.dart';
 
@@ -17,8 +17,8 @@ abstract interface class NsdBrowser {
   Future<void> browse(Duration window, void Function(FoundTv tv) onFound, void Function(String name) onNameOnly);
 }
 
-/// [NsdBrowser] on Android's NsdManager through package:nsd. The plugin takes Wi-Fi's multicast lock while it
-/// discovers (that needs CHANGE_WIFI_MULTICAST_STATE in the manifest).
+/// [NsdBrowser] on Android's NsdManager or the iPhone's Bonjour, through package:nsd. On Android the plugin takes Wi-Fi's
+/// multicast lock while it discovers (that needs CHANGE_WIFI_MULTICAST_STATE in the manifest).
 class PluginNsdBrowser implements NsdBrowser {
   const PluginNsdBrowser();
 
@@ -26,7 +26,7 @@ class PluginNsdBrowser implements NsdBrowser {
   @override
   Future<void> browse(Duration window, void Function(FoundTv tv) onFound, void Function(String name) onNameOnly) async {
     final watch = Stopwatch()..start();
-    final starting = nsd.startDiscovery(kServiceType, autoResolve: true);
+    final starting = browseServices(kServiceType);
     nsd.Discovery discovery;
     try {
       discovery = await starting.timeout(window);
@@ -41,17 +41,7 @@ class PluginNsdBrowser implements NsdBrowser {
       if (status != nsd.ServiceStatus.found) return;
       final name = (service.name ?? '').trim();
       final port = service.port ?? kDoorPort;
-      String? ipv4;
-      for (final address in service.addresses ?? const <InternetAddress>[]) {
-        if (address.type == InternetAddressType.IPv4) {
-          ipv4 = address.address;
-          break;
-        }
-      }
-      final host = service.host;
-      if (ipv4 == null && host != null && InternetAddress.tryParse(host)?.type == InternetAddressType.IPv4) {
-        ipv4 = host;
-      }
+      final ipv4 = ipv4Of(service);
       if (ipv4 == null) {
         if (name.isNotEmpty) onNameOnly(name);
         return;

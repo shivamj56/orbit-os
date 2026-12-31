@@ -11,6 +11,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../links.dart';
 import 'brand.dart';
 
 /// LG's registration manifest, copied unchanged from aiowebostv (aiowebostv/handshake.py, Apache-2.0; the signature is
@@ -125,6 +126,7 @@ class LgTv extends BrandTv {
     this.plainPort = 3000,
     this.allowWait = const Duration(seconds: 40),
     this.timeout = const Duration(seconds: 4),
+    this.ping = const Duration(seconds: 10),
     // ignore: prefer_initializing_formals
   }) : _secret = secret;
 
@@ -140,12 +142,22 @@ class LgTv extends BrandTv {
   /// How long one connection attempt or one answer is waited for.
   final Duration timeout;
 
+  /// How often the TV is asked for a sign of life while the app is on the screen. One that gives none by the next time is
+  /// gone: a TV whose plug or Wi-Fi goes closes nothing, and its connection would look open for a quarter of an hour.
+  final Duration ping;
+
   String? _secret;
   String? _mac;
 
   WebSocket? _ws;
   bool _ready = false;
   bool _closing = false;
+  bool _inFront = true;
+
+  /// False for a set that never answered a [ping] in all its connection, though it was there: it is not asked again, or it
+  /// would lose its connection every time.
+  bool _pings = true;
+  final Stopwatch _openFor = Stopwatch();
   Future<void>? _connecting;
   int _nextId = 1;
   final Map<String, Completer<Map<String, Object?>>> _pending = {};
@@ -160,6 +172,12 @@ class LgTv extends BrandTv {
   final Map<String, String> _labels = {};
   final Map<String, String> _iconUrls = {};
   bool _playing = true;
+
+  /// The picture as last told: false while only it is off. Null on a set that never said.
+  bool? _picture;
+
+  /// The set has the service that tells it (webOS 5 and later); one that does not is asked only once.
+  bool _tellsPicture = true;
 
   @override
   TvKind get kind => TvKind.lg;
@@ -181,6 +199,10 @@ class LgTv extends BrandTv {
     Cap.pointer,
     Cap.settings,
     Cap.nowPlaying,
+    Cap.open,
+    Cap.inputs,
+    Cap.screenOff,
+    Cap.message,
   };
 
   /// LG's client key, once the TV has given one.
@@ -220,7 +242,17 @@ class LgTv extends BrandTv {
       rethrow;
     }
     _ready = true;
+    _openFor
+      ..reset()
+      ..start();
+    inFront = _inFront;
     await _learn();
+  }
+
+  @override
+  set inFront(bool on) {
+    _inFront = on;
+    if (_ready) _ws?.pingInterval = on && _pings ? ping : null;
   }
 
   /// wss first (every webOS 4+ set), then plain ws. The certificate is the TV's own and self-signed, so it is accepted
@@ -256,8 +288,14 @@ class LgTv extends BrandTv {
       _sendRegister(signed: signed);
       reply = await _nextRegister(timeout, silent: () => const BrandUnreachable('no answer'));
     }
+    if (reply['type'] == 'error' && _secret != null) {
+      // A TV that is still starting up refuses a phone it knows, too; the next try goes through (aiowebostv). As
+      // "not there yet" the link tries again by itself, and nobody is asked to accept a second time.
+      throw const BrandUnreachable('refused while starting up');
+    }
     if (reply['type'] == 'response' && _map(reply['payload'])?['pairingType'] == 'PROMPT') {
       // The TV is showing its prompt; the person has to press Accept with the TV's own remote.
+      onPrompt?.call();
       reply = await _nextRegister(allowWait, silent: () => const BrandRefused(BrandRefused.timeout, _msgAccept));
     }
     if (reply['type'] == 'registered') {
@@ -303,6 +341,9 @@ class LgTv extends BrandTv {
     } on Object {
       // Older sets lack the service; Wake-on-LAN then just is not offered.
     }
+    _tellsPicture = true;
+    await _readPicture();
+    if (_tellsPicture) _subscribe('ssap://com.webos.service.tvpower/power/getPowerState');
     _subscribe('ssap://audio/getVolume');
     _subscribe('ssap://com.webos.applicationManager/getForegroundAppInfo');
   }
@@ -364,6 +405,8 @@ class LgTv extends BrandTv {
   void _onMainDone(WebSocket ws) {
     if (!identical(ws, _ws)) return;
     final wasOpen = _ready;
+    // goingAway is also what Dart says when no answer to a ping came.
+    if (wasOpen && ws.closeCode == WebSocketStatus.goingAway && _openFor.elapsed < ping * 2.5) _pings = false;
     _ws = null;
     _ready = false;
     _failWaiters();
@@ -415,12 +458,14 @@ class LgTv extends BrandTv {
   // ---- requests ----
 
   /// One SSAP request and its answer. With [answerOptional], no answer in time, or the socket closing once the request
-  /// is out, counts as done (an empty answer): for a request the TV may not live to answer.
+  /// is out, counts as done (an empty answer): for a request the TV may not live to answer. [fineError] is an error code
+  /// that comes although the TV did it.
   Future<Map<String, Object?>> _request(
     String uri, {
     Map<String, Object?>? payload,
     bool reconnect = true,
     bool answerOptional = false,
+    String? fineError,
   }) async {
     if (reconnect) await _ensureOpen();
     final ws = _ws;
@@ -445,7 +490,10 @@ class LgTv extends BrandTv {
       rethrow;
     }
     final body = _map(reply['payload']) ?? const <String, Object?>{};
-    if (reply['type'] == 'error' || body['returnValue'] == false) throw const BrandError(_msgFailed);
+    if (reply['type'] == 'error' || body['returnValue'] == false) {
+      if (fineError != null && body['errorCode'] == fineError) return body;
+      throw const BrandError(_msgFailed);
+    }
     return body;
   }
 
@@ -474,6 +522,12 @@ class LgTv extends BrandTv {
       case RemoteKey.playPause:
         await _request(_playing ? 'ssap://media.controls/pause' : 'ssap://media.controls/play');
         _playing = !_playing;
+      case RemoteKey.play:
+        await _request('ssap://media.controls/play');
+        _playing = true;
+      case RemoteKey.pause:
+        await _request('ssap://media.controls/pause');
+        _playing = false;
       case RemoteKey.forward:
         await _request('ssap://media.controls/fastForward');
       case RemoteKey.rewind:
@@ -629,6 +683,25 @@ class LgTv extends BrandTv {
     await _request('ssap://system.launcher/launch', payload: {'id': id});
   }
 
+  /// A video goes to LG's YouTube app the way LGWebOSRemote (klattimer) sends it; any other link to the TV's browser.
+  @override
+  Future<Opened> open(Uri link) async {
+    final video = YouTubeVideo.of(link);
+    if (video == null) {
+      await _request('ssap://system.launcher/open', payload: {'target': '$link'});
+      return Opened.link;
+    }
+    final target = Uri.https('www.youtube.com', '/tv', {'v': video.id, 't': ?video.start});
+    await _request(
+      'ssap://system.launcher/launch',
+      payload: {
+        'id': 'youtube.leanback.v4',
+        'params': {'contentTarget': '$target'},
+      },
+    );
+    return Opened.youTube;
+  }
+
   @override
   Future<(String, Uint8List)?> icon(String id) async {
     final url = _iconUrls[id];
@@ -662,11 +735,84 @@ class LgTv extends BrandTv {
     }
   }
 
+  /// LG's own toast, a line or two at the top of the screen (aiowebostv sends the empty icon with it).
+  @override
+  Future<void> message(String text, {String from = ''}) async {
+    await _request(
+      'ssap://system.notifications/createToast',
+      payload: {'message': from.isEmpty ? text : '$from: $text', 'iconData': '', 'iconExtension': ''},
+    );
+  }
+
+  // ---- inputs and the picture ----
+
+  /// `{devices: [{id: "HDMI_1", label: "PlayStation", port: 1, connected: true, …}]}`. The label is the name the owner
+  /// gave the input, or the socket's own.
+  @override
+  Future<List<TvInput>> inputs() async {
+    final body = await _request('ssap://tv/getExternalInputList');
+    final devices = body['devices'];
+    return [
+      if (devices is List)
+        for (final d in devices.map(_map))
+          if (d?['id'] case final String id when id.isNotEmpty) _inputOf(id, d!),
+    ];
+  }
+
+  static TvInput _inputOf(String id, Map<String, Object?> device) {
+    // "HDMI_1" is "HDMI 1" on the back of the TV.
+    final port = id.replaceAll('_', ' ');
+    final said = device['label'];
+    final label = said is String && said.trim().isNotEmpty ? said.trim() : port;
+    final plain = label.replaceAll(' ', '').toUpperCase() == port.replaceAll(' ', '').toUpperCase();
+    final connected = device['connected'];
+    return TvInput(
+      id,
+      plain ? port : label,
+      port: plain ? null : port,
+      connected: connected is bool ? connected : null,
+    );
+  }
+
+  @override
+  Future<void> input(String id) async {
+    await _request('ssap://tv/switchInput', payload: {'inputId': id});
+  }
+
+  /// webOS 5 and later have it in `tvpower`; webOS 4 (2018 and 2019) in `tv.power`, which answers POWER_ERROR_0005 and
+  /// does it all the same (aiowebostv).
+  @override
+  Future<void> screen(bool on) async {
+    final verb = on ? 'turnOnScreen' : 'turnOffScreen';
+    const payload = {'standbyMode': 'active'};
+    try {
+      await _request('ssap://com.webos.service.tvpower/power/$verb', payload: payload);
+    } on BrandError {
+      await _request('ssap://com.webos.service.tv.power/$verb', payload: payload, fineError: 'POWER_ERROR_0005');
+    }
+    _picture = on;
+  }
+
+  Future<void> _readPicture() async {
+    if (!_tellsPicture) return;
+    try {
+      final body = await _request('ssap://com.webos.service.tvpower/power/getPowerState', reconnect: false);
+      if (body['state'] case final String state) _picture = state != 'Screen Off';
+    } on BrandError {
+      // Sets before webOS 5 do not tell: what the phone asked for last stands.
+      _tellsPicture = false;
+    } on Object {
+      // The connection went: the caller's own request says so.
+    }
+  }
+
   // ---- state ----
 
   @override
   Future<Map<String, Object?>> state() async {
     final out = <String, Object?>{};
+    await _readPicture();
+    if (_picture != null) out['screen'] = _picture;
     try {
       final body = await _request('ssap://com.webos.applicationManager/getForegroundAppInfo');
       final appId = body['appId'];

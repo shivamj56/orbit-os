@@ -2,11 +2,17 @@
 // the canvas "Orbit Setup", phone row). This file: the frame, Welcome, Find, Developer mode and Allow.
 import { AnimatePresence, MotionConfig, motion, useReducedMotion, useTime, useTransform } from "framer-motion";
 import { useEffect, useState, type ComponentType } from "react";
+import type { TvRef } from "../../bridge";
+import { typedAddress } from "../../keyboard";
+import { MAKE_NAMES } from "../../makes";
+import { lastSaid } from "../../store";
 import {
   back,
   chooseAddress,
+  connectLabel,
   chooseTv,
   closeSetup,
+  connectAsRemote,
   continueFromAllow,
   itsOn,
   modelName,
@@ -14,6 +20,7 @@ import {
   rescan,
   resumeTrial,
   retryConnect,
+  setUpOnTheTv,
   start,
   stepCount,
   tryFirst,
@@ -27,12 +34,15 @@ import {
 import { catalog } from "../../setup/catalog";
 import * as I from "../icons";
 import { AccountScreen } from "./Account";
+import { AppsChanged, AppsChanging, AppsChoose, AppsIntro } from "./Apps";
 import { BackupScreen, BackupsScreen } from "./Backup";
 import { Failed, Installing, Ready, You } from "./Install";
 import { PlanScreen, Questions } from "./Choices";
+import { StoreScreen } from "./Store";
 import { SwitchConfirm, Switched, Switching } from "./Switch";
 import { Removed, Removing, Tried, Trying } from "./Trial";
 import { UndoConfirm, Undone, Undoing } from "./Undo";
+import { Updated, UpdateIntro, Updating } from "./Update";
 import { Brand, Card, DoneMark, Lead, NumberedStep, Primary, Quiet, Rise, Screen, SectionLabel, Spinner, StepBar, TextButton, Title, Trouble, ease } from "./parts";
 import { currentLanguage, t, rich, tm, mark, tn } from "../../i18n";
 
@@ -43,6 +53,7 @@ const SCREENS: Record<SetupStep, ComponentType> = {
   welcome: Welcome,
   find: Find,
   devmode: DevMode,
+  store: StoreScreen,
   allow: Allow,
   questions: Questions,
   plan: PlanScreen,
@@ -63,6 +74,13 @@ const SCREENS: Record<SetupStep, ComponentType> = {
   tried: Tried,
   removing: Removing,
   removed: Removed,
+  apps: AppsIntro,
+  choose: AppsChoose,
+  changing: AppsChanging,
+  changed: AppsChanged,
+  update: UpdateIntro,
+  updating: Updating,
+  updated: Updated,
 };
 
 const slide = {
@@ -211,6 +229,9 @@ function PlanetArt() {
 
 // ---- 2. find ----
 
+/** What a Samsung, LG, Roku or Fire TV can have, said wherever one turns up in setup. */
+const OTHER_TVS = mark("Other TVs work as a remote. The full Orbit OS needs Google TV or Android TV.");
+
 /** Where the chips of found TVs sit around the radar (left and top of the chip, in % of the radar's box). */
 const CHIP_SPOTS = [
   { left: "62%", top: "20%" },
@@ -231,6 +252,9 @@ function Find() {
   const bar = stepCount(f, "find");
   // Undo from a backup: the TV the backup was made on is marked, and the button says what happens.
   const from = f.fromBackup;
+  // A backup is always of a TV with Orbit OS: the others are no answer to "Which TV is it?".
+  const others = from ? [] : f.scan.others;
+  const count = tvs.length + others.length;
   const title = from ? t("Which TV is {tv}?", { tv: from.tv }) : t("Find your TV");
   return (
     <Screen label={title}>
@@ -250,14 +274,14 @@ function Find() {
             </>
           ) : (
             <>
-              <span>{tvs.length ? (tvs.length === 1 ? t("Found one TV") : t("Found {length} TVs", { length: tvs.length })) : t("No TV found yet")}</span>
+              <span>{count ? (count === 1 ? t("Found one TV") : t("Found {length} TVs", { length: count })) : t("No TV found yet")}</span>
               <button type="button" onClick={rescan} className="-my-2.5 min-h-11 px-2 font-medium text-ice">
                 {t("Look again")}
               </button>
             </>
           )}
         </div>
-        {!tvs.length && f.scan.error && (
+        {!count && f.scan.error && (
           <p role="alert" className="text-[13px] leading-snug text-rose">
             {t("Orbit could not look on this Wi-Fi.")} {tm(f.scan.error)}
           </p>
@@ -283,7 +307,7 @@ function Find() {
             <I.Phone size={26} className="text-ice" />
           </span>
           <AnimatePresence>
-            {tvs.slice(0, CHIP_SPOTS.length).map((tv, i) => (
+            {[...tvs, ...others].slice(0, CHIP_SPOTS.length).map((tv, i) => (
               <motion.span
                 key={tv.address}
                 className="absolute flex max-w-[150px] items-center gap-1.5 rounded-[14px] border border-cyan/40 bg-cyan/14 py-1.5 pr-2.5 pl-2 text-[12px] whitespace-nowrap text-[#cdebff]"
@@ -351,10 +375,53 @@ function Find() {
         </Rise>
       )}
 
+      {others.length > 0 && (
+        <Rise className={tvs.length ? "mt-3" : ""}>
+          {!tvs.length && <SectionLabel>{t("Found on this Wi-Fi")}</SectionLabel>}
+          <ul className={`flex flex-col gap-3 ${tvs.length ? "" : "mt-3"}`}>
+            {others.map((tv) => (
+              <OtherTv key={tv.address} tv={tv} />
+            ))}
+          </ul>
+          <p className="mt-2.5 px-1 text-[13px] leading-[1.4] text-dusk">{t(OTHER_TVS)}</p>
+        </Rise>
+      )}
+
       <Rise className="mt-auto pt-5">
         <NotListed />
       </Rise>
     </Screen>
+  );
+}
+
+/** A TV Orbit OS cannot go on, in Find's list: nothing to turn on there, it only has to be connected to. */
+function OtherTv({ tv }: { tv: TvRef }) {
+  const name = tv.name === "TV" ? t("Your TV") : tv.name;
+  return (
+    <motion.li
+      layout
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4, ease }}
+      className="flex items-center gap-3.5 rounded-[20px] border border-white/12 bg-white/[0.03] p-4"
+    >
+      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[14px] bg-night-tile text-mist">
+        <I.Tv size={24} />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
+        <span className="truncate text-[17px] font-semibold">{name}</span>
+        <span className="truncate text-[13px] text-mist">{[tv.kind && MAKE_NAMES[tv.kind], t("as a remote")].filter(Boolean).join(" · ")}</span>
+      </span>
+      <motion.button
+        type="button"
+        aria-label={connectLabel(tv.name)}
+        whileTap={{ scale: 0.95 }}
+        onClick={() => connectAsRemote(tv)}
+        className="h-11 shrink-0 rounded-[14px] border border-cyan/45 px-[18px] text-[15px] font-semibold text-cyan"
+      >
+        {t("Connect")}
+      </motion.button>
+    </motion.li>
   );
 }
 
@@ -391,7 +458,7 @@ function NotListed() {
                 autoFocus
                 value={address}
                 onChange={(e) => {
-                  setAddress(e.target.value);
+                  setAddress(typedAddress(e.target.value));
                   setError(null);
                 }}
                 placeholder="192.168.1.20"
@@ -424,14 +491,19 @@ function NotListed() {
 
 // ---- 3. developer mode ----
 
-/** Once more after a setup: Developer options are already there, only USB debugging needs turning on. */
-const isAgain = (f: Flow) => (f.mode !== "install" && f.mode !== "trial") || !!f.tv?.orbit;
+/**
+ * Once more after a setup: Developer options are already there, only USB debugging needs turning on. Not on a TV that has
+ * Orbit from a setup on the TV itself: nobody has turned developer mode on there.
+ */
+const isAgain = (f: Flow) =>
+  (f.mode !== "install" && f.mode !== "trial") || (!!f.tv?.orbit && !lastSaid(f.tv.address)?.can?.includes("self"));
 
 function DevMode() {
   const f = useSetup();
   const again = isAgain(f);
   const bar = stepCount(f, "devmode");
   const name = tvName(f);
+  if (f.other) return <NoDevMode tv={f.other} step={bar} />;
   return (
     <Screen label={again ? t("Turn on USB debugging") : t("Turn on developer mode")}>
       <StepBar step={bar.step} total={bar.total} onBack={back} />
@@ -476,6 +548,33 @@ function DevMode() {
             {f.probe.note}
           </p>
         )}
+        {f.store.there && !again && !f.tv?.orbit && (
+          <TextButton onPress={setUpOnTheTv} className="self-center">
+            {t("Set it up without developer mode")}
+          </TextButton>
+        )}
+      </Rise>
+    </Screen>
+  );
+}
+
+/** The chosen TV turned out to be an LG, a Samsung or the like: it has no such switch, and needs none for the remote. */
+function NoDevMode({ tv, step }: { tv: TvRef; step: { step: number; total: number } }) {
+  const name = tv.name === "TV" ? t("Your TV") : tv.name;
+  return (
+    <Screen label={name}>
+      <StepBar step={step.step} total={step.total} onBack={back} />
+      <Rise className="mt-[22px] flex flex-col gap-2">
+        <Title>{name}</Title>
+        <Lead>{t(OTHER_TVS)}</Lead>
+      </Rise>
+      <Rise className="flex flex-1 items-center justify-center py-8">
+        <span className="grid h-[132px] w-[132px] place-items-center rounded-[36px] border border-white/12 bg-night-tile text-cyan" aria-hidden="true">
+          <I.Remote size={56} />
+        </span>
+      </Rise>
+      <Rise className="mt-auto pt-5">
+        <Primary onPress={() => connectAsRemote(tv)}>{connectLabel(tv.name)}</Primary>
       </Rise>
     </Screen>
   );
@@ -504,7 +603,8 @@ function AboutArt({ name }: { name: string | null }) {
         : null;
   return (
     <div aria-hidden="true">
-      <TvPicture place={t("Settings › System")} title={t("About")}>
+      {/* Named as the step above names it: Orbit's own "About" is another word in some languages. */}
+      <TvPicture place={t("Settings › System")} title={/›\s*([^›<]+)<\/b>/.exec(t("Open <b>Settings › System › About</b>"))?.[1]?.trim() ?? t("About")}>
         <div className="mt-2.5 flex flex-col gap-1">
           <ArtRow label={t("Device name")} value={name ?? <ArtBar />} />
           <ArtRow label={t("Android TV OS version")} value={<ArtBar width={20} />} />
@@ -580,10 +680,10 @@ function ArtSwitch({ on, dark }: { on: boolean; dark?: boolean }) {
   );
 }
 
-function TvPicture({ place, title, children, height = 194 }: { place: string; title: string; children: React.ReactNode; height?: number }) {
+export function TvPicture({ place, title, children, height = 194 }: { place?: string; title: string; children: React.ReactNode; height?: number }) {
   return (
     <div className="relative flex flex-col overflow-hidden rounded-2xl border border-white/12 bg-night-screen px-4 pt-4" style={{ height }}>
-      <span className="text-[10px] tracking-[0.6px] text-dusk uppercase">{t("On your TV · {place}", { place })}</span>
+      <span className="text-[10px] tracking-[0.6px] text-dusk uppercase">{place ? t("On your TV · {place}", { place }) : t("On your TV")}</span>
       <span className="mt-1 text-[17px] font-semibold">{title}</span>
       {children}
     </div>
@@ -610,6 +710,8 @@ const ALLOWED: Record<Flow["mode"], string> = {
   backups: mark("Orbit can put it back now"),
   account: mark("Orbit is connected to the TV"),
   trial: mark("Orbit can start the trial now"),
+  apps: mark("Orbit can read the TV's apps now"),
+  update: mark("Orbit can update the TV now"),
 };
 
 function Allow() {

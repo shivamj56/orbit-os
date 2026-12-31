@@ -11,8 +11,15 @@ import 'brand.dart';
 
 /// A TV of another make as the phone keeps it: which make, where, and what it said about itself.
 class DirectTv {
-  const DirectTv({required this.kind, required this.name, required this.address, int? port, this.model, this.mac})
-    : port = port ?? 0;
+  const DirectTv({
+    required this.kind,
+    required this.name,
+    required this.address,
+    int? port,
+    this.model,
+    this.mac,
+    this.id,
+  }) : port = port ?? 0;
 
   final TvKind kind;
   final String name;
@@ -22,18 +29,22 @@ class DirectTv {
   final int port;
   final String? model;
 
-  /// For Wake-on-LAN ("aa:bb:cc:dd:ee:ff"), when the TV said it.
+  /// For Wake-on-LAN ("aa:bb:cc:dd:ee:ff"), when the TV said it; it also knows the TV again at another address, as [id] does.
   final String? mac;
+
+  /// What the set calls itself on the network ([BrandFound.id]).
+  final String? id;
 
   int get effectivePort => port == 0 ? kind.port : port;
 
-  DirectTv copyWith({String? name, String? model, String? mac}) => DirectTv(
+  DirectTv copyWith({String? name, String? address, int? port, String? model, String? mac, String? id}) => DirectTv(
     kind: kind,
     name: name ?? this.name,
-    address: address,
-    port: port,
+    address: address ?? this.address,
+    port: port ?? this.port,
     model: model ?? this.model,
     mac: mac ?? this.mac,
+    id: id ?? this.id,
   );
 
   Map<String, Object?> toJson() => {
@@ -43,6 +54,7 @@ class DirectTv {
     'port': port,
     'model': model,
     'mac': mac,
+    'id': id,
   };
 
   /// Null for anything that is not a kept TV of a known make (never half-read).
@@ -54,6 +66,7 @@ class DirectTv {
     final port = json['port'];
     final model = json['model'];
     final mac = json['mac'];
+    final id = json['id'];
     if (kind == null || name is! String || address is! String || address.isEmpty) return null;
     return DirectTv(
       kind: kind,
@@ -62,6 +75,7 @@ class DirectTv {
       port: port is int && port > 0 && port <= 65535 ? port : 0,
       model: model is String && model.isNotEmpty ? model : null,
       mac: mac is String && DirectLink.macPattern.hasMatch(mac) ? mac.toLowerCase() : null,
+      id: id is String && id.isNotEmpty ? id : null,
     );
   }
 
@@ -73,10 +87,11 @@ class DirectTv {
       other.address == address &&
       other.port == port &&
       other.model == model &&
-      other.mac == mac;
+      other.mac == mac &&
+      other.id == id;
 
   @override
-  int get hashCode => Object.hash(kind, name, address, port, model, mac);
+  int get hashCode => Object.hash(kind, name, address, port, model, mac, id);
 
   @override
   String toString() => 'DirectTv(${kind.wire}, $name, $address:$effectivePort)';
@@ -183,7 +198,7 @@ class DirectTimings {
   const DirectTimings({
     this.poll = const Duration(seconds: 3),
     this.retry = const Duration(seconds: 5),
-    this.showPrompt = const Duration(milliseconds: 1200),
+    this.relocate = const Duration(seconds: 15),
     this.reply = const Duration(milliseconds: 1500),
     this.searchAgain = const [
       Duration(seconds: 6),
@@ -199,9 +214,9 @@ class DirectTimings {
   /// The chosen TV again while it does not answer and the app is on screen.
   final Duration retry;
 
-  /// A first connection that has not finished after this long is waiting for the person at the TV: the page then
-  /// says "Press Allow on the TV".
-  final Duration showPrompt;
+  /// While the chosen TV does not answer and the app is on screen, a search this often looks for it at another address: a
+  /// router can give the TV a new one (DHCP, often after a restart), and the kept one then never answers again.
+  final Duration relocate;
 
   /// How long `connect` waits before answering the page (the rest comes as status events; the page gives a request
   /// 8 s, and a prompt on the TV can wait a minute).
@@ -221,8 +236,13 @@ class DirectTimings {
 /// Work started for one TV never changes the link after another TV was chosen or the TV forgotten (each such change
 /// starts a new "epoch").
 class DirectLink {
-  DirectLink({required this._store, required this._make, required this._finder, Waker? waker, this.timings = const DirectTimings()})
-    : _waker = waker ?? wakeOnLan;
+  DirectLink({
+    required this._store,
+    required this._make,
+    required this._finder,
+    Waker? waker,
+    this.timings = const DirectTimings(),
+  }) : _waker = waker ?? wakeOnLan;
 
   final DirectStore _store;
   final MakeBrandTv _make;
@@ -246,19 +266,76 @@ class DirectLink {
 
   /// What a TV of each make can do before it said so itself (it may add to this once connected).
   static const Map<TvKind, List<String>> defaultCaps = {
-    TvKind.samsung: [Cap.keys, Cap.volume, Cap.mute, Cap.media, Cap.type, Cap.apps, Cap.launch, Cap.power, Cap.settings],
-    TvKind.lg: [
-      Cap.keys, Cap.volume, Cap.mute, Cap.volumeLevel, Cap.media, Cap.type, Cap.apps, Cap.launch, Cap.power,
-      Cap.pointer, Cap.settings, Cap.nowPlaying,
+    TvKind.samsung: [
+      Cap.keys,
+      Cap.volume,
+      Cap.mute,
+      Cap.media,
+      Cap.type,
+      Cap.apps,
+      Cap.launch,
+      Cap.power,
+      Cap.settings,
+      Cap.open,
+      Cap.source,
     ],
-    TvKind.roku: [Cap.keys, Cap.media, Cap.type, Cap.apps, Cap.launch, Cap.settings, Cap.nowPlaying],
-    TvKind.androidtv: [
-      Cap.keys, Cap.volume, Cap.mute, Cap.media, Cap.recents, Cap.settings, Cap.power, Cap.launch, Cap.apps,
+    TvKind.lg: [
+      Cap.keys,
+      Cap.volume,
+      Cap.mute,
+      Cap.volumeLevel,
+      Cap.media,
+      Cap.type,
+      Cap.apps,
+      Cap.launch,
+      Cap.power,
+      Cap.pointer,
+      Cap.settings,
       Cap.nowPlaying,
+      Cap.open,
+      Cap.inputs,
+      Cap.screenOff,
+      Cap.message,
+    ],
+    TvKind.roku: [
+      Cap.keys,
+      Cap.media,
+      Cap.type,
+      Cap.apps,
+      Cap.launch,
+      Cap.settings,
+      Cap.nowPlaying,
+      Cap.open,
+      Cap.search,
+    ],
+    TvKind.androidtv: [
+      Cap.keys,
+      Cap.volume,
+      Cap.mute,
+      Cap.media,
+      Cap.recents,
+      Cap.settings,
+      Cap.power,
+      Cap.launch,
+      Cap.apps,
+      Cap.nowPlaying,
+      Cap.open,
+      Cap.source,
+      Cap.search,
     ],
     TvKind.firetv: [
-      Cap.keys, Cap.volume, Cap.mute, Cap.media, Cap.type, Cap.apps, Cap.launch, Cap.power, Cap.settings,
+      Cap.keys,
+      Cap.volume,
+      Cap.mute,
+      Cap.media,
+      Cap.type,
+      Cap.apps,
+      Cap.launch,
+      Cap.power,
+      Cap.settings,
       Cap.nowPlaying,
+      Cap.open,
+      Cap.search,
     ],
   };
 
@@ -293,6 +370,7 @@ class DirectLink {
 
   Timer? _pollTimer;
   Timer? _retryTimer;
+  Timer? _relocateTimer;
   Timer? _searchTimer;
   Future<List<BrandFound>>? _discovering;
   Future<void> _saving = Future<void>.value();
@@ -311,6 +389,9 @@ class DirectLink {
   DirectTv? get tv => _tv;
 
   bool get isConnected => active && _state == LinkState.connected && (_driver?.isOpen ?? false);
+
+  /// A try at the chosen TV is under way (its status says `offline`, or that it waits for the person at the TV).
+  bool get connecting => _attempting;
 
   /// What the TV can do from the phone (the driver's own list once connected).
   List<String> get caps {
@@ -378,6 +459,7 @@ class DirectLink {
       port: port ?? seen?.port ?? (same ? previous.port : 0),
       model: _nonEmpty(model) ?? seen?.model ?? (same ? previous.model : null),
       mac: _macOrNull(mac) ?? _macOrNull(seen?.mac) ?? (same ? previous.mac : null),
+      id: seen?.id ?? (same ? previous.id : null),
     );
     _epoch++;
     _stopLinkTimers();
@@ -499,12 +581,47 @@ class DirectLink {
   });
 
   /// `apps`: `[{"pkg": id, "label": …}]`, the shape of the Orbit TV's list.
-  Future<List<Map<String, Object?>>> apps() => _command((tv) async => [for (final app in await tv.apps()) app.toJson()]);
+  Future<List<Map<String, Object?>>> apps() =>
+      _command((tv) async => [for (final app in await tv.apps()) app.toJson()]);
 
   Future<Object?> launch(String id) => _command((tv) async {
     await tv.launch(id);
     pollSoon();
     return <String, Object?>{'ok': true};
+  });
+
+  /// `open`: a web link: `{"ok":true,"opened":"YouTube"|"link"}`, with `"waits":true` when the TV may wait for OK.
+  Future<Object?> open(Uri link) => _command((tv) async {
+    final opened = await tv.open(link);
+    pollSoon();
+    return <String, Object?>{'ok': true, 'opened': opened.wire, if (opened.waits) 'waits': true};
+  });
+
+  /// `search`: what someone said, looked for on the TV; answered as [open].
+  Future<Object?> search(String words, {required bool youTube}) => _command((tv) async {
+    final opened = await tv.search(words, youTube: youTube);
+    pollSoon();
+    return <String, Object?>{'ok': true, 'opened': opened.wire};
+  });
+
+  /// `message`: `{"shown":"now"}`: a TV of another make that answers at all shows it at once.
+  Future<Object?> message(String text, {required String from}) => _command((tv) async {
+    await tv.message(text, from: from);
+    return <String, Object?>{'ok': true, 'shown': 'now'};
+  });
+
+  /// `inputs`: `[{"id","label","port","connected"}]`.
+  Future<List<Map<String, Object?>>> inputs() =>
+      _command((tv) async => [for (final input in await tv.inputs()) input.toJson()]);
+
+  Future<void> input(String id) => _command((tv) async {
+    await tv.input(id);
+    pollSoon();
+  });
+
+  Future<void> screen(bool on) => _command((tv) async {
+    await tv.screen(on);
+    pollSoon();
   });
 
   /// An app's picture: (media type, bytes). A make without pictures answers 404 (the page draws the app's letter).
@@ -554,7 +671,8 @@ class DirectLink {
     return {'sent': sent};
   }
 
-  /// One search for TVs of other makes (joins a search already going).
+  /// One search for TVs of other makes (joins a search already going). A chosen TV that is offline is followed to a new
+  /// address it is found at.
   Future<List<BrandFound>> discover() {
     final running = _discovering;
     if (running != null) return running;
@@ -563,12 +681,60 @@ class DirectLink {
     final run = _runDiscovery();
     _discovering = run;
     unawaited(
-      run.whenComplete(() {
-        if (identical(_discovering, run)) _discovering = null;
-        _reconcile();
-      }),
+      run
+          .whenComplete(() {
+            if (identical(_discovering, run)) _discovering = null;
+            _reconcile();
+          })
+          .then(_follow),
     );
     return run;
+  }
+
+  /// The chosen TV was offline during a search: when [seen] has the same set at another address, the link goes there, with
+  /// its key.
+  Future<void> _follow(List<BrandFound> seen) async {
+    final tv = _tv;
+    if (_disposed || !_foreground || !active || tv == null || _state != LinkState.offline) return;
+    final there = _moved(tv, seen);
+    if (there == null) return;
+    debugPrint('orbit: ${tv.name} moved from ${tv.address} to ${there.address}');
+    final epoch = ++_epoch;
+    _stopLinkTimers();
+    await _closeDriver();
+    if (epoch != _epoch || _disposed) return;
+    final moved = tv.copyWith(address: there.address, port: there.port, mac: _macOrNull(there.mac), id: there.id);
+    _tv = moved;
+    _saveAll();
+    _driver = _makeDriver(moved, _secret);
+    await _attempt();
+  }
+
+  /// The set [tv] among [seen], when it is somewhere else now. Its MAC address or its id says so for sure. Where one side tells
+  /// neither, the name its owner gave it and its model do, if only one set has them (a Fire TV's advert tells no model). A
+  /// name out of the box is no proof: two TVs of one model have the same, and the one that is off is the one looked for.
+  static BrandFound? _moved(DirectTv tv, List<BrandFound> seen) {
+    bool? same(BrandFound f) {
+      final mac = _macOrNull(f.mac);
+      if (mac != null && tv.mac != null) return mac == tv.mac;
+      return f.id == null || tv.id == null ? null : f.id == tv.id;
+    }
+
+    bool alike(BrandFound f) {
+      final model = f.model;
+      if (f.name != tv.name || f.name == makeName(f.kind)) return false;
+      return model == null ? f.kind == TvKind.firetv : model == tv.model && !f.name.contains(model);
+    }
+
+    final make = [
+      for (final f in seen)
+        if (f.kind == tv.kind && same(f) != false) f,
+    ];
+    var there = make.where((f) => same(f) == true);
+    if (there.isEmpty) there = make.where((f) => f.address == tv.address || alike(f));
+    // Still where it was, or something there may well be it, coming back.
+    if (there.any((f) => f.address == tv.address)) return null;
+    return there.length == 1 ? there.single : null;
   }
 
   /// Which make answers at a typed address, or null.
@@ -593,6 +759,7 @@ class DirectLink {
   void setForeground(bool inFront) {
     if (_foreground == inFront || _disposed) return;
     _foreground = inFront;
+    _driver?.inFront = inFront;
     if (inFront && active && _state == LinkState.connected) pollSoon();
     if (inFront && active && _state == LinkState.offline && !_attempting) unawaited(_attempt());
     _reconcile();
@@ -617,10 +784,7 @@ class DirectLink {
 
   // ---- inside ----
 
-  BrandTv _makeDriver(DirectTv tv, String? secret) {
-    final driver = _make(tv, secret);
-    return driver;
-  }
+  BrandTv _makeDriver(DirectTv tv, String? secret) => _make(tv, secret)..inFront = _foreground;
 
   Future<void> _closeDriver() async {
     final driver = _driver;
@@ -628,6 +792,7 @@ class DirectLink {
     if (driver == null) return;
     driver.onClosed = null;
     driver.onChanged = null;
+    driver.onPrompt = null;
     try {
       await driver.close();
     } on Object catch (e) {
@@ -641,14 +806,11 @@ class DirectLink {
     if (driver == null || _disposed || !_active) return;
     final epoch = _epoch;
     _attempting = true;
-    Timer? prompt;
-    if (driver.pairingWay == PairingWay.allow) {
-      prompt = Timer(timings.showPrompt, () {
-        if (epoch == _epoch && _state != LinkState.connected) {
-          _set(LinkState.pairing, error: null, pairing: _pairingFor(driver));
-        }
-      });
-    }
+    driver.onPrompt = () {
+      if (epoch == _epoch && _state != LinkState.connected) {
+        _set(LinkState.pairing, error: null, pairing: _pairingFor(driver));
+      }
+    };
     try {
       await driver.connect();
       if (epoch != _epoch) return;
@@ -670,7 +832,6 @@ class DirectLink {
       debugPrint('orbit: connecting ${_tv?.kind.wire} failed: $e');
       if (epoch == _epoch) _toOffline();
     } finally {
-      prompt?.cancel();
       if (epoch == _epoch) _attempting = false;
       _reconcile();
     }
@@ -818,6 +979,7 @@ class DirectLink {
       'kind': tv?.kind.wire,
       'volumeKnown': volume is num,
       if (s['on'] is bool) 'on': s['on'],
+      if (s['screen'] is bool) 'screen': s['screen'],
     };
   }
 
@@ -880,7 +1042,8 @@ class DirectLink {
     }
   }
 
-  /// Starts or stops the timers to match the state: poll (connected), retry (offline), search (looking, none chosen).
+  /// Starts or stops the timers to match the state: poll (connected), retry and relocate (offline), search (looking, none
+  /// chosen).
   void _reconcile() {
     if (_disposed) return;
     if (_foreground && isConnected) {
@@ -894,6 +1057,15 @@ class DirectLink {
     } else if (!(_state == LinkState.offline && active)) {
       _retryTimer?.cancel();
       _retryTimer = null;
+    }
+    if (_foreground && active && _state == LinkState.offline) {
+      _relocateTimer ??= Timer(timings.relocate, () {
+        _relocateTimer = null;
+        unawaited(discover());
+      });
+    } else {
+      _relocateTimer?.cancel();
+      _relocateTimer = null;
     }
     if (_foreground && _searching && !active && _discovering == null) {
       final delay = timings.searchAgain[math.min(_searchRound, timings.searchAgain.length - 1)];
@@ -912,6 +1084,8 @@ class DirectLink {
     _pollTimer = null;
     _retryTimer?.cancel();
     _retryTimer = null;
+    _relocateTimer?.cancel();
+    _relocateTimer = null;
   }
 
   String _unreachableText() {
@@ -932,8 +1106,9 @@ class DirectLink {
   static String? _macOrNull(String? mac) => mac != null && macPattern.hasMatch(mac) ? mac.toLowerCase() : null;
 }
 
-/// Wake-on-LAN: six 0xFF bytes and the MAC sixteen times, to UDP port 9 on the broadcast address and the TV's own
-/// subnet's (a /24 guess from its address). True when a packet left the phone.
+/// Wake-on-LAN: six 0xFF bytes and the MAC sixteen times, to UDP port 9 of the TV itself, of the broadcast address and of
+/// the TV's own subnet's (a /24 guess from its address). An iPhone may send only the first, which a TV in standby still
+/// gets while its network card answers for it. True when a packet left the phone.
 Future<bool> wakeOnLan(String mac, String address) async {
   if (!DirectLink.macPattern.hasMatch(mac)) return false;
   final bytes = [for (final part in mac.split(RegExp('[:-]'))) int.parse(part, radix: 16)];
@@ -950,15 +1125,22 @@ Future<bool> wakeOnLan(String mac, String address) async {
   final parts = address.split('.');
   if (parts.length == 4 && parts.every((p) => int.tryParse(p) != null)) {
     targets.add(InternetAddress('${parts[0]}.${parts[1]}.${parts[2]}.255'));
+    targets.insert(0, InternetAddress(address));
   }
   RawDatagramSocket? socket;
   try {
     socket = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);
     socket.broadcastEnabled = true;
+    // A target the phone may not send to is told here, a moment later; the others still count.
+    socket.listen((_) {}, onError: (Object e) => debugPrint('orbit: wake-on-LAN: $e'));
     var sent = false;
     for (var round = 0; round < 3; round++) {
       for (final target in targets) {
-        if (socket.send(packet, target, 9) > 0) sent = true;
+        try {
+          if (socket.send(packet, target, 9) > 0) sent = true;
+        } on SocketException catch (e) {
+          debugPrint('orbit: wake-on-LAN to ${target.address}: $e');
+        }
       }
     }
     return sent;

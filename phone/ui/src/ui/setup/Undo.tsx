@@ -3,7 +3,7 @@
 import { back, closeSetup, confirmUndo, finishUndo, knownUndo, setCloseDev, tvLabel, tvName, undoAgain, useSetup } from "../../setup/flow";
 import { when } from "./Backup";
 import { undoRows, whatStopped } from "../../setup/lines";
-import { disabledByRecord } from "../../setup/plan";
+import { comesOff, disabledByRecord } from "../../setup/plan";
 import * as I from "../icons";
 import { Ring, StepRow, runPercent } from "./Install";
 import { Brand, Card, DoneMark, Lead, Primary, Rise, Screen, SectionLabel, Spinner, Switch, TextButton, Title } from "./parts";
@@ -46,7 +46,7 @@ export function UndoConfirm() {
   const lines = knownUndo(f);
   const apps = disabledByRecord(lines).length;
   const home = lines.some((l) => l.startsWith("home "));
-  const removes = lines.some((l) => /^uninstall (com\.gathin\.|dev\.shiv\.orbit\.)/.test(l));
+  const { home: homeGoes, live } = comesOff(lines);
   const settings = lines.some((l) => /^(a11y|a11y_on|setting) /.test(l));
   const open = f.conn.state === "connected";
   const from = f.fromBackup;
@@ -87,7 +87,9 @@ export function UndoConfirm() {
                 </ComesBack>
               )}
               {settings && <ComesBack>{t("The TV's settings go back as they were")}</ComesBack>}
-              {removes && <ComesBack>{t("Orbit Home and Orbit Live TV come off the TV")}</ComesBack>}
+              {homeGoes && <ComesBack>{live ? t("Orbit Home and Orbit Live TV come off the TV") : t("Orbit Home comes off the TV, and the TV is just as it was.").replace(/[.。．।]$/u, "")}</ComesBack>}
+              {!homeGoes && live && <ComesBack>{t("Orbit Live TV comes off the TV")}</ComesBack>}
+              {!homeGoes && <p className="pl-[30px] text-[13.5px] leading-snug text-mist">{t("Orbit Home stays: it was on the TV before")}</p>}
             </Card>
           </Rise>
         )
@@ -113,7 +115,7 @@ export function Undoing() {
   const f = useSetup();
   const name = tvName(f);
   return (
-    <Screen label={t("Putting {name} back", { name })} top={28}>
+    <Screen label={t("Putting {name} back", { name: tvLabel(name) })} top={28}>
       <UndoBrand />
       <Rise className="mt-[26px] flex shrink-0 items-center justify-center" style={{ height: "clamp(160px, 27vh, 230px)" }}>
         <Ring value={runPercent(f)} sub={f.pushed < 1 ? t("sending the record") : t("putting it back")} />
@@ -140,6 +142,9 @@ export function Undone() {
   const ok = f.run.done?.ok === true && !f.runError;
   const rows = undoRows(f.run);
   const missed = rows.filter((r) => r.state === "fail");
+  // The record is marked as undone by now; what it said still tells what was put on the TV.
+  const known = [...(f.record?.undo ?? []), ...(f.fromBackup?.undo ?? [])];
+  const stays = known.length > 0 && !comesOff(known).home;
   const name = tvName(f);
   const shown = name === "your TV" ? t("Your TV") : name;
   if (!ok) {
@@ -192,6 +197,7 @@ export function Undone() {
             <StepRow key={r.key} row={r} />
           ))}
         </Card>
+        {stays && <p className="mt-2.5 px-1 text-[13.5px] leading-snug text-mist">{t("Orbit Home stays: it was on the TV before")}</p>}
       </Rise>
       <Rise className="mt-4">
         <Card className="flex items-center gap-3.5 rounded-[18px] p-4">

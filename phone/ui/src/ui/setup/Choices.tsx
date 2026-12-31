@@ -9,6 +9,7 @@ import {
   changeAnswer,
   install,
   modelName,
+  olderAndroid,
   previousQuestion,
   seePlan,
   setGroup,
@@ -19,9 +20,11 @@ import {
   useSetupQuestions,
 } from "../../setup/flow";
 import { choicesOf, type Plan, type PlanGroup } from "../../setup/plan";
+import { useWorld } from "../../store";
 import * as I from "../icons";
 import { Sheet } from "../kit";
 import { Card, DoneMark, Lead, Primary, Rise, Screen, SectionLabel, StepBar, TextButton, Title, ease } from "./parts";
+import { FULL_REMOTE } from "./shared";
 import { t, tn, rich, list, mark, firstSentence, currentLanguage } from "../../i18n";
 
 const ICONS: Record<string, (p: { size?: number; className?: string }) => ReactNode> = {
@@ -75,16 +78,20 @@ export function Questions() {
   );
 }
 
-/** "On this TV that is Xiaomi TV+": the maker's channels are easier to answer with the app's own name. */
-function onThisTv(q: CatalogQuestion, enabled: string[]): string {
-  const help = t(q.help);
-  if (q.id !== "channels") return help;
+/**
+ * "On this TV that is Xiaomi TV+": the maker's channels are easier to answer with the app's own name. Their help speaks
+ * of Orbit Live TV's own channels, so an app that does not bring them (`live` false) leaves it out.
+ */
+function onThisTv(q: CatalogQuestion, enabled: string[], live: boolean): string {
+  if (q.id !== "channels") return t(q.help);
+  const help = live ? t(q.help) : "";
   const labels = enabled.filter((p) => catalog.packages[p]?.group === q.group).map((p) => t(catalog.packages[p].label));
-  return labels.length ? `${t("On this TV that is {apps}.", { apps: list(labels, "and") })} ${help}` : help;
+  return labels.length ? `${t("On this TV that is {apps}.", { apps: list(labels, "and") })} ${help}`.trim() : help;
 }
 
 function Question({ q, index, total, answers }: { q: CatalogQuestion; index: number; total: number; answers: Record<string, Answer> }) {
   const f = useSetup();
+  const { phone } = useWorld();
   const Icon = ICONS[q.id] ?? I.Tv;
   return (
     <>
@@ -112,7 +119,7 @@ function Question({ q, index, total, answers }: { q: CatalogQuestion; index: num
       <Title size={27} className="mt-[22px] leading-[1.2] tracking-[-0.4px]">
         {t(q.title)}
       </Title>
-      <p className="mt-3 text-[15px] leading-[1.5] text-mist">{onThisTv(q, f.read.enabled)}</p>
+      <p className="mt-3 text-[15px] leading-[1.5] text-mist">{onThisTv(q, f.read.enabled, phone.liveTv)}</p>
       <div className="mt-auto flex flex-col gap-3 pt-6" role="group" aria-label={t(q.title)}>
         {choicesOf(q).map((a, k) => (
           <Choice key={a} first={k === 0} chosen={answers[q.id] === a} recommended={q.recommend === a} onPress={() => answer(q.id, a)}>
@@ -143,7 +150,7 @@ function Choice({ children, first, chosen, recommended, onPress }: { children: R
       }`}
     >
       <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 ${first ? "border-cyan" : "border-ice/50"}`}>
-        {chosen && <motion.span layoutId="setup-choice" className={`h-2.5 w-2.5 rounded-full ${first ? "bg-cyan" : "bg-ice"}`} />}
+        {chosen && <motion.span layoutId="setup-choice" className={`pointer-events-none h-2.5 w-2.5 rounded-full ${first ? "bg-cyan" : "bg-ice"}`} />}
       </span>
       <span className="flex-1 py-3">{children}</span>
       {recommended && <span className="shrink-0 rounded-lg bg-cyan/18 px-2 py-1 text-[11px] font-semibold text-[#9fdfff]">{t("Recommended")}</span>}
@@ -195,7 +202,7 @@ const apps = (n: number) => tn(n, "{n} app", "{n} apps");
 
 /** A group's second line on the plan: why it is there, or what in it goes. */
 function groupNote(g: PlanGroup): string {
-  if (g.why === "required") return firstSentence(t(g.about)).replace(/[.。．।]$/u, "");
+  if (g.why === "required") return firstSentence(t(g.about)).replace(/[.。．।۔።։។။]$/u, "");
   if (g.why === "answer") {
     const because = g.question && BECAUSE[g.question.id];
     return because ? t(because) : t("Your answer switched these off");
@@ -221,6 +228,8 @@ export function PlanScreen() {
   const model = modelName(f);
   const name = tvName(f);
   const count = plan.disable.length;
+  const older = olderAndroid(f);
+  const { phone } = useWorld();
   return (
     <>
       <Screen label={t("The plan")}>
@@ -230,13 +239,18 @@ export function PlanScreen() {
           <Lead>
             {t("{tv}. Nothing has changed on the TV yet.", { tv: (name === "your TV" ? t("Your TV") : name) + (model ? ` · ${model}` : "") })}
           </Lead>
+          {older && (
+            <p className="mt-2 rounded-[16px] bg-white/[0.035] px-4 py-3 text-[13.5px] leading-snug text-mist">
+              {t("This TV has Android {version}.", { version: older })} {t(FULL_REMOTE)}
+            </p>
+          )}
         </Rise>
 
         <Rise className="mt-[18px]">
-          <SectionLabel aside={t("2 apps")}>{t("Install")}</SectionLabel>
+          <SectionLabel aside={phone.liveTv ? t("2 apps") : apps(1)}>{t("Install")}</SectionLabel>
           <Card className="mt-2 rounded-[18px]">
-            <AppRow icon={<I.Planet size={22} className="text-ice" />} title="Orbit Home" note={t("The new home screen and the remote helper")} divider />
-            <AppRow icon={<I.Channels size={20} className="text-lilac" />} title="Orbit Live TV" note={t("30 free Hindi channels with a guide")} />
+            <AppRow icon={<I.Planet size={22} className="text-ice" />} title="Orbit Home" note={t("The new home screen and the remote helper")} divider={phone.liveTv} />
+            {phone.liveTv && <AppRow icon={<I.Channels size={20} className="text-lilac" />} title="Orbit Live TV" note={t("30 free Hindi channels with a guide")} />}
           </Card>
         </Rise>
 

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="quick_widget">Orbit විවෘත නොකර ශබ්දය, නිහඬ කිරීම, ධාවනය සහ නින්ද</string>
+    <string name="quick_open">රිමෝට් එක විවෘත කරන්න</string>
+    <string name="quick_choose">Orbit තුළ ඔබේ ටීවී එක තෝරන්න</string>
+    <string name="quick_no_tv">ටීවී එක නැවත යුගල කිරීමට Orbit විවෘත කරන්න</string>
+    <string name="quick_away">ටීවී එක පිළිතුරු නොදෙයි</string>
+    <string name="quick_cannot">මේ ටීවී එකට එය කළ නොහැක</string>
+    <string name="volume_down">ශබ්දය අඩු කරන්න</string>
+    <string name="mute">නිහඬ කරන්න</string>
+    <string name="volume_up">ශබ්දය වැඩි කරන්න</string>
+    <string name="play">ධාවනය හෝ විරාම කරන්න</string>
+    <string name="sleep">නින්ද</string>
+</resources>

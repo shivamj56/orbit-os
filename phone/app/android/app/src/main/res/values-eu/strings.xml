@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="quick_widget">Bolumena, isilarazi, erreproduzitu eta lo-egoera, Orbit ireki gabe</string>
+    <string name="quick_open">Ireki urrutiko agintea</string>
+    <string name="quick_choose">Aukeratu zure telebista Orbiten</string>
+    <string name="quick_no_tv">Ireki Orbit telebista berriro parekatzeko</string>
+    <string name="quick_away">Telebista ez da erantzuten ari</string>
+    <string name="quick_cannot">Telebista honek ezin du hori egin</string>
+    <string name="volume_down">Jaitsi bolumena</string>
+    <string name="mute">Mututu</string>
+    <string name="volume_up">Igo bolumena</string>
+    <string name="play">Erreproduzitu edo pausatu</string>
+    <string name="sleep">Lo egin</string>
+</resources>

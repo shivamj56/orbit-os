@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sleep (the page's own icon, phone/ui/src/ui/icons.tsx). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M12,3.5v7.5M7,6.4a7.5,7.5 0 1,0 10,0"
+        android:strokeWidth="1.75"
+        android:strokeColor="#FFFF7A93"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

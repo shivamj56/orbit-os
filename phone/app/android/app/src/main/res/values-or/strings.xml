@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="quick_widget">Orbit ନ ଖୋଲି ଭଲ୍ୟୁମ୍, ମ୍ୟୁଟ୍, ପ୍ଲେ ଓ ସ୍ଲିପ୍</string>
+    <string name="quick_open">ରିମୋଟ୍ ଖୋଲନ୍ତୁ</string>
+    <string name="quick_choose">Orbitରେ ଆପଣଙ୍କ ଟିଭି ବାଛନ୍ତୁ</string>
+    <string name="quick_no_tv">ଟିଭିକୁ ପୁଣି ପେୟାର୍ କରିବା ପାଇଁ Orbit ଖୋଲନ୍ତୁ</string>
+    <string name="quick_away">ଟିଭି ଉତ୍ତର ଦେଉନାହିଁ</string>
+    <string name="quick_cannot">ଏହି ଟିଭିରେ ଏହା କରିହେବ ନାହିଁ</string>
+    <string name="volume_down">ଭଲ୍ୟୁମ୍ କମାନ୍ତୁ</string>
+    <string name="mute">ମ୍ୟୁଟ୍</string>
+    <string name="volume_up">ଭଲ୍ୟୁମ୍ ବଢ଼ାନ୍ତୁ</string>
+    <string name="play">ଚଲାନ୍ତୁ କିମ୍ବା ବିରତ କରନ୍ତୁ</string>
+    <string name="sleep">ସ୍ଲିପ୍</string>
+</resources>

@@ -87,6 +87,17 @@ void main() {
       expect(sender.nextSeq, 5);
     });
 
+    test('a move the network does not take costs only itself: the next one goes out again', () async {
+      final sender = PointerSender(startSeq: 20);
+      await sender.send(address: '127.0.0.1', port: tv.port, token: token, kind: 'm', dx: 1, dy: 1);
+      // Refused by the phone itself, as when the Wi-Fi goes under a moving finger: a broadcast this socket may not send.
+      await sender.send(address: '255.255.255.255', port: tv.port, token: token, kind: 'm', dx: 2, dy: 2);
+      await sender.send(address: '127.0.0.1', port: tv.port, token: token, kind: 'm', dx: 3, dy: 3);
+      await eventually(() => lines.length == 2, what: 'the move after the lost one');
+      expect(lines, ['o1 $token 20 m 1 1', 'o1 $token 22 m 3 3']);
+      sender.close();
+    });
+
     test('starts from the clock by default, so a reopened app numbers above the last run', () {
       final before = DateTime.now().millisecondsSinceEpoch & PointerDatagram.seqMask;
       final seq = PointerSender().nextSeq;

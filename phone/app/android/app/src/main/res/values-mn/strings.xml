@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="quick_widget">Orbit-ийг нээлгүйгээр дуу, дуугүй болгох, тоглуулах, унтах</string>
+    <string name="quick_open">Пультыг нээх</string>
+    <string name="quick_choose">Orbit дээр телевизороо сонгоно уу</string>
+    <string name="quick_no_tv">Телевизорыг дахин хослуулахын тулд Orbit-ийг нээнэ үү</string>
+    <string name="quick_away">Телевизор хариулахгүй байна</string>
+    <string name="quick_cannot">Энэ телевизор үүнийг хийж чадахгүй</string>
+    <string name="volume_down">Дуу багасгах</string>
+    <string name="mute">Дууг хаах</string>
+    <string name="volume_up">Дуу нэмэх</string>
+    <string name="play">Тоглуулах эсвэл түр зогсоох</string>
+    <string name="sleep">Унтах</string>
+</resources>

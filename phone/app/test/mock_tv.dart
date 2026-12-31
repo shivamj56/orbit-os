@@ -211,6 +211,14 @@ class MockTv {
       case ('GET', '/api/screen'):
         if (!helpOn) return _fail(404, 'Help is off.');
         return _Answer(200, ContentType('image', 'jpeg'), screen, headers: {'x-screen-seq': '$screenSeq'});
+      case ('POST', '/api/inputs'):
+        return _ok({
+          'inputs': [
+            {'id': 'HW1', 'label': 'HDMI 1', 'port': null, 'connected': true},
+          ],
+        });
+      case ('POST', '/api/message' || '/api/timer' || '/api/care' || '/api/look' || '/api/wallpaper' || '/api/kids' || '/api/cricket' || '/api/self'):
+        return _ok();
       case ('POST', '/api/media' || '/api/type' || '/api/open' || '/api/launch' || '/api/sleep' || '/api/pointer'):
         return _ok();
       default:

@@ -20,6 +20,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
+import '../links.dart';
 import 'atv_proto.dart';
 import 'brand.dart';
 import 'der.dart';
@@ -91,9 +92,13 @@ class AndroidTv extends BrandTv {
     RemoteKey.recents: 187,
     RemoteKey.settings: 176,
     RemoteKey.mute: 164,
+    // KEYCODE_TV_INPUT: the TV's own list; a box without inputs ignores it.
+    RemoteKey.source: 178,
     RemoteKey.volumeUp: 24,
     RemoteKey.volumeDown: 25,
     RemoteKey.playPause: 85,
+    RemoteKey.play: 126,
+    RemoteKey.pause: 127,
     RemoteKey.next: 87,
     RemoteKey.previous: 88,
     RemoteKey.forward: 90,
@@ -179,6 +184,9 @@ class AndroidTv extends BrandTv {
     Cap.launch,
     Cap.apps,
     Cap.nowPlaying,
+    Cap.open,
+    Cap.source,
+    Cap.search,
     if (_ime) Cap.type,
   };
 
@@ -472,6 +480,22 @@ class AndroidTv extends BrandTv {
   Future<void> launch(String id) async {
     if (id.trim().isEmpty) throw const BrandError(_msgCannot);
     _send(RemoteMessages.appLink(appLinkFor(id)));
+  }
+
+  /// A link goes to the TV as it is, and Android there picks the app it belongs to; a video as its plain watch page,
+  /// which YouTube takes on every set.
+  @override
+  Future<Opened> open(Uri link) async {
+    final video = YouTubeVideo.of(link);
+    _send(RemoteMessages.appLink('${video?.watch ?? link}'));
+    return video == null ? Opened.link : Opened.youTube;
+  }
+
+  /// YouTube's results; the protocol opens links, not Google TV's own search.
+  @override
+  Future<Opened> search(String words, {bool youTube = false}) async {
+    _send(RemoteMessages.appLink('${youTubeResults(words)}'));
+    return Opened.youTube;
   }
 
   /// androidtvremote2's rule (androidtv_remote.py, send_launch_app_command): anything with a URL scheme goes as it

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="quick_widget">Hljóðstyrkur, þöggun, spilun og dvali án þess að opna Orbit</string>
+    <string name="quick_open">Opna fjarstýringuna</string>
+    <string name="quick_choose">Veldu sjónvarpið þitt í Orbit</string>
+    <string name="quick_no_tv">Opnaðu Orbit til að para sjónvarpið aftur</string>
+    <string name="quick_away">Sjónvarpið svarar ekki</string>
+    <string name="quick_cannot">Þetta sjónvarp getur þetta ekki</string>
+    <string name="volume_down">Lækka</string>
+    <string name="mute">Þagga</string>
+    <string name="volume_up">Hækka</string>
+    <string name="play">Spila eða gera hlé</string>
+    <string name="sleep">Dvali</string>
+</resources>

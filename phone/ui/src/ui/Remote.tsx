@@ -2,12 +2,16 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { haptic, tv, type Key, type Status, type TvState } from "../bridge";
 import { Globe, type Dir } from "../globe/Globe";
+import { useSharedWords, wordsTaken } from "../share";
 import { openHelp, patchTv, updateSettings, useWorld } from "../store";
-import { openSettings } from "./panel";
+import { KidsPill } from "./Kids";
+import { NewForTv } from "./NewForTv";
+import { openKids, openSettings } from "./panel";
 import { ORBIT_HOMES } from "../setup/plan";
 import * as I from "./icons";
-import { Press, Toast, spring } from "./kit";
+import { noticeMs, Press, Toast, spring } from "./kit";
 import { AppsSheet, PlayerSheet, SleepSheet, TypeSheet, useIcon } from "./Sheets";
+import { VoiceControl } from "./Voice";
 import { t, tm } from "../i18n";
 import { capsOf, isOrbit, MAKE_NAMES } from "../makes";
 
@@ -22,7 +26,7 @@ export function Remote({ status }: { status: Status }) {
   const [flash, setFlash] = useState<{ dir: Dir; n: number } | null>(null);
   const toastTimer = useRef(0);
   // A TV of another make shows only what it can do (makes.ts); a TV with Orbit OS shows everything.
-  const caps = capsOf(status.tv);
+  const caps = capsOf(status.tv, state);
   const orbit = isOrbit(status.tv);
   const make = status.tv?.kind ? MAKE_NAMES[status.tv.kind] : null;
   const mode = caps.has("pointer") ? settings.mode : "focus";
@@ -30,7 +34,7 @@ export function Remote({ status }: { status: Status }) {
   const say = useCallback((text: string) => {
     setToast(text);
     window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToast(null), 1800);
+    toastTimer.current = window.setTimeout(() => setToast(null), noticeMs(text));
   }, []);
   const fail = useCallback((e: unknown) => {
     haptic("error");
@@ -39,6 +43,16 @@ export function Remote({ status }: { status: Status }) {
   const key = useCallback((k: Key) => tv.key(k).catch(fail), [fail]);
 
   useEffect(() => () => window.clearTimeout(toastTimer.current), []);
+
+  // Words another app shared (no link in them) wait in the typing sheet, for the person to send.
+  const shared = useSharedWords();
+  const [start, setStart] = useState("");
+  useEffect(() => {
+    if (shared === null || !caps.has("type")) return;
+    setStart(shared);
+    setSheet("type");
+    wordsTaken();
+  }, [shared, caps]);
 
   return (
     <div className="relative flex h-full flex-col px-5 pt-[max(18px,var(--inset-top))] pb-[max(14px,var(--inset-bottom))]">
@@ -73,20 +87,27 @@ export function Remote({ status }: { status: Status }) {
       </header>
 
       <NowPlaying state={state} caps={caps} make={make} onOpen={() => setSheet("player")} onFail={fail} />
+      {orbit && <NewForTv state={state} status={status} />}
+      {state?.kids && <KidsPill left={state.kids.left} over={state.kids.over} onPress={openKids} />}
 
-      {caps.has("pointer") ? (
-        <ModeSwitch
-          mode={mode}
-          onChange={(m) => {
-            haptic("medium");
-            updateSettings({ mode: m });
-            // Back to the remote's own focus: the pointer leaves the TV's screen at once.
-            if (m === "focus") tv.hidePointer().catch(() => {});
-          }}
-        />
-      ) : (
-        <div className="mt-4 h-11" aria-hidden="true" />
-      )}
+      {/* The globe's switch in the middle where there is a pointer, and the microphone at the end of the row; on its own
+          it stands in the middle. */}
+      <div className="relative mt-4 flex h-11 items-center justify-center">
+        {caps.has("pointer") && (
+          <ModeSwitch
+            mode={mode}
+            onChange={(m) => {
+              haptic("medium");
+              updateSettings({ mode: m });
+              // Back to the remote's own focus: the pointer leaves the TV's screen at once.
+              if (m === "focus") tv.hidePointer().catch(() => {});
+            }}
+          />
+        )}
+        <span className={caps.has("pointer") ? "absolute end-0" : ""}>
+          <VoiceControl caps={caps} state={state} say={say} fail={fail} />
+        </span>
+      </div>
 
       <div className="relative flex min-h-0 flex-1 items-center justify-center">
         <div className="relative aspect-square h-full max-h-[min(84vw,400px)] max-w-full">
@@ -149,16 +170,41 @@ export function Remote({ status }: { status: Status }) {
 
       <Dock state={state} caps={caps} {...volumeKeys(state, fail)} onSheet={setSheet} />
 
-      <AppsSheet open={sheet === "apps"} onClose={() => setSheet(null)} onLaunched={(label) => say(t("Opening {app}", { app: label }))} onFail={fail} />
-      <TypeSheet open={sheet === "type"} onClose={() => setSheet(null)} onDone={say} onFail={fail} links={caps.has("open")} />
+      <AppsSheet open={sheet === "apps"} onClose={() => setSheet(null)} onLaunched={(label) => say(t("Opening {app}", { app: label }))} onFail={fail} onSay={say} caps={caps} />
+      <TypeSheet open={sheet === "type"} start={start} onClose={() => { setSheet(null); setStart(""); }} onDone={say} onFail={fail} links={caps.has("open")} messages={caps.has("message")} />
       <PlayerSheet open={sheet === "player"} onClose={() => setSheet(null)} state={state} onFail={fail} volume={caps.has("volumeLevel")} />
       <SleepSheet
         open={sheet === "sleep"}
         onClose={() => setSheet(null)}
+        timer={
+          caps.has("timer")
+            ? {
+                left: state?.sleepIn ?? 0,
+                set: (minutes) => {
+                  patchTv({ sleepIn: minutes });
+                  tv.timer(minutes)
+                    .then(() => say(minutes ? t("The TV goes off in {n} min", { n: minutes }) : t("The TV stays on")))
+                    .catch(fail);
+                },
+              }
+            : undefined
+        }
         onSleep={() => {
           setSheet(null);
           tv.sleep().then(() => say(t("Good night"))).catch(fail);
         }}
+        onPictureOff={
+          caps.has("screenOff")
+            ? () => {
+                setSheet(null);
+                patchTv({ screen: false });
+                tv.screen(false).catch((e) => {
+                  patchTv({ screen: true });
+                  fail(e);
+                });
+              }
+            : undefined
+        }
       />
     </div>
   );
@@ -179,6 +225,30 @@ function NowPlaying({ state, caps, make, onOpen, onFail }: {
   const app = state?.app === "Home" ? t("Home") : state?.app;
   const head = hasMedia ? state!.title : app || (direct && make ? make : t("Home"));
   const sub = hasMedia ? [state!.player || state!.app, state!.playing ? t("Playing") : t("Paused")].filter(Boolean).join("  ·  ") : t("On the TV now");
+  // Only the picture is off: this pane says so, and turns it on again.
+  if (state?.screen === false) {
+    return (
+      <motion.div layout className="glass mt-4 flex items-center gap-3 rounded-[22px] p-2.5 pr-3" transition={spring}>
+        <span className="grid h-11 w-[78px] shrink-0 place-items-center rounded-[12px] bg-black text-lilac">
+          <I.ScreenOff size={20} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[15px] font-medium">{t("The picture is off")}</span>
+          <span className="block truncate text-[12.5px] text-muted">{t("The sound goes on")}</span>
+        </span>
+        <Press
+          label={t("Picture on")}
+          onPress={() => {
+            patchTv({ screen: true });
+            tv.screen(true).catch(onFail);
+          }}
+          className="h-10 shrink-0 rounded-full bg-text px-4 text-[13.5px] font-medium text-ink"
+        >
+          {t("Picture on")}
+        </Press>
+      </motion.div>
+    );
+  }
   return (
     <motion.div layout className="glass mt-4 flex items-center gap-3 rounded-[22px] p-2.5 pr-3" transition={spring}>
       <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-label={t("What is playing")}>
@@ -224,7 +294,7 @@ function ModeSwitch({ mode, onChange }: { mode: "focus" | "cursor"; onChange: (m
     { id: "cursor" as const, label: t("Cursor"), icon: <I.CursorMark size={15} /> },
   ];
   return (
-    <div className="mt-4 flex justify-center">
+    <div className="flex justify-center">
       <div className="glass relative flex rounded-full p-1" role="tablist" aria-label={t("How the globe works")}>
         {items.map((it) => (
           <button
@@ -238,7 +308,7 @@ function ModeSwitch({ mode, onChange }: { mode: "focus" | "cursor"; onChange: (m
             }`}
           >
             {mode === it.id && (
-              <motion.span layoutId="mode-pill" className="absolute inset-0 -z-10 rounded-full bg-text" transition={spring} />
+              <motion.span layoutId="mode-pill" className="pointer-events-none absolute inset-0 -z-10 rounded-full bg-text" transition={spring} />
             )}
             {it.icon}
             {it.label}
@@ -274,7 +344,7 @@ export function DirectionTicks({ flash, visible }: { flash: { dir: Dir; n: numbe
 
 export function KeyButton({ label, onPress, children }: { label: string; onPress: () => void; children: React.ReactNode }) {
   return (
-    <Press label={label} onPress={onPress} className="glass h-[62px] rounded-[22px]">
+    <Press label={label} onPress={onPress} quick className="glass h-[62px] rounded-[22px]">
       <span className="flex flex-col items-center gap-1 text-text">
         {children}
         <span className="text-[11px] tracking-[0.01em] text-faint">{label}</span>
@@ -341,7 +411,7 @@ export function VolumeGroup({
   const level: 0 | 1 | 2 = share < 0.05 ? 0 : share < 0.5 ? 1 : 2;
   return (
     <div className="flex flex-1 items-center rounded-[20px] bg-white/[0.035]">
-      <Press label={t("Volume down")} onPress={() => onVolume(-1)} repeat feel="tick" className="h-[54px] w-12 rounded-[20px] text-text">
+      <Press label={t("Volume down")} onPress={() => onVolume(-1)} repeat quick feel="tick" className="h-[54px] w-12 rounded-[20px] text-text">
         <I.Minus size={20} />
       </Press>
       <Press label={state?.muted ? t("Unmute") : t("Mute")} onPress={onMute} disabled={!mute} className="h-[54px] flex-1 rounded-[16px]">
@@ -359,7 +429,7 @@ export function VolumeGroup({
           </span>
         </span>
       </Press>
-      <Press label={t("Volume up")} onPress={() => onVolume(1)} repeat feel="tick" className="h-[54px] w-12 rounded-[20px] text-text">
+      <Press label={t("Volume up")} onPress={() => onVolume(1)} repeat quick feel="tick" className="h-[54px] w-12 rounded-[20px] text-text">
         <I.Plus size={20} />
       </Press>
     </div>

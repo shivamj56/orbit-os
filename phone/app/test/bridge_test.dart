@@ -1,10 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orbit/bridge/js_message.dart';
 import 'package:orbit/bridge/orbit_bridge.dart';
 import 'package:orbit/bridge/request.dart';
+import 'package:orbit/native/native_host.dart';
 import 'package:orbit/tv/icon_cache.dart';
 import 'package:orbit/tv/models.dart';
 import 'package:orbit/tv/tv_link.dart';
@@ -98,6 +100,7 @@ void main() {
     late TvLink link;
     late FakeNative native;
     late OrbitBridge bridge;
+    late bool inStore;
     late List<Map<String, Object?>> sent;
     late Directory cacheDir;
 
@@ -109,10 +112,12 @@ void main() {
       cacheDir = await Directory.systemTemp.createTemp('orbit-icons-test');
       native.cache = cacheDir;
       sent = [];
+      inStore = false;
       bridge = OrbitBridge(
         remote: wifiOnly(link),
         native: native,
         icons: IconCache(directory: native.cacheDirectory),
+        storeHasOrbit: () async => inStore,
       )..attach((script) async => sent.add(messageOf(script)));
     });
 
@@ -172,6 +177,212 @@ void main() {
       expect(replies()[3], {'id': 9, 'ok': false, 'error': 'Choose your TV first.', 'status': 0});
     });
 
+    test('listen: the guesses come back, a no to the microphone and a phone that cannot are told apart', () async {
+      native.hears = const ['आवाज़ कम करो', 'आवाज कम करो'];
+      await bridge.handle('{"id":1,"op":"listen","args":{"language":"hi-IN","prompt":"बोलिए"}}');
+      expect(replies().last['data'], {'texts': native.hears});
+      expect(native.listened, ['hi-IN|बोलिए']);
+      native.listenFails = const ListenFailure(true);
+      await bridge.handle('{"id":2,"op":"listen","args":{"language":"en"}}');
+      expect(replies().last['status'], 403);
+      native.listenFails = const ListenFailure(false);
+      await bridge.handle('{"id":3,"op":"listen","args":{"language":"en"}}');
+      expect(replies().last['status'], 501);
+      await bridge.handle('{"id":4,"op":"listen","args":{"language":"../x"}}');
+      expect(replies().last['status'], 400);
+
+      native.hearingHandler!('आवाज़', 0.4);
+      await bridge.handle('{"id":5,"op":"hello"}');
+      expect(events('hearing').single['data'], {'words': 'आवाज़', 'level': 0.4});
+      await bridge.handle('{"id":6,"op":"stopListening"}');
+      expect(native.listeningStopped, 1);
+    });
+
+    test('a message, the timer, the inputs and the care go to their routes, and nothing else with them', () async {
+      await pair();
+      await bridge.handle('{"id":1,"op":"message","args":{"text":"खाना तैयार है","from":"आशा"}}');
+      await bridge.handle('{"id":2,"op":"timer","args":{"minutes":30}}');
+      await bridge.handle('{"id":3,"op":"inputs"}');
+      await bridge.handle('{"id":4,"op":"input","args":{"id":"com.example/.Hdmi/HW1"}}');
+      await bridge.handle('{"id":5,"op":"care"}');
+      await bridge.handle('{"id":6,"op":"care","args":{"clear":true}}');
+      Object? sentTo(String path) => [for (final r in tv.to(path)) jsonDecode(r.body)];
+      expect(sentTo('/api/message'), [
+        {'text': 'खाना तैयार है', 'from': 'आशा'},
+      ]);
+      expect(sentTo('/api/timer'), [
+        {'minutes': 30},
+      ]);
+      expect(sentTo('/api/inputs'), [
+        <String, Object?>{},
+        {'id': 'com.example/.Hdmi/HW1'},
+      ]);
+      expect(sentTo('/api/care'), [
+        <String, Object?>{},
+        {'clear': true},
+      ]);
+      expect(replies().firstWhere((r) => r['id'] == 3)['data'], [
+        {'id': 'HW1', 'label': 'HDMI 1', 'port': null, 'connected': true},
+      ]);
+    });
+
+    test("Kids' time: each part is checked, and nothing else goes to the TV", () async {
+      await pair();
+      await bridge.handle('{"id":1,"op":"kids"}');
+      await bridge.handle('{"id":2,"op":"kids","args":{"pin":"4821","start":30.2,"junk":1}}');
+      await bridge.handle(
+        '{"id":3,"op":"kids","args":{"pin":"4821","daily":{"on":true,"minutes":90,"x":2},"night":{"from":"21:30"},"apps":["demo.orbit.games","../no",7],"stop":false}}',
+      );
+      await bridge.handle('{"id":4,"op":"kids","args":{"newPin":"12a4"}}');
+      expect(replies().last['status'], 400);
+      expect([for (final r in tv.to('/api/kids')) jsonDecode(r.body)], [
+        <String, Object?>{},
+        {'pin': '4821', 'start': 30},
+        {
+          'pin': '4821',
+          'daily': {'on': true, 'minutes': 90},
+          'night': {'from': '21:30'},
+          'apps': ['demo.orbit.games'],
+        },
+      ]);
+    });
+
+    test('the cricket score: the chosen teams, or only how it stands', () async {
+      await pair();
+      await bridge.handle('{"id":1,"op":"cricket"}');
+      await bridge.handle('{"id":2,"op":"cricket","args":{"teams":[" India ","",7,"Mumbai Indians"]}}');
+      await bridge.handle('{"id":3,"op":"cricket","args":{"teams":[]}}');
+      expect([for (final r in tv.to('/api/cricket')) jsonDecode(r.body)], [
+        <String, Object?>{},
+        {
+          'teams': ['India', 'Mumbai Indians'],
+        },
+        {'teams': <String>[]},
+      ]);
+    });
+
+    test("Home's look: only what was chosen goes to the TV, and a picture in its parts", () async {
+      await pair();
+      await bridge.handle('{"id":1,"op":"look"}');
+      await bridge.handle('{"id":2,"op":"look","args":{"layout":"cinema","dim":32.6}}');
+      await bridge.handle('{"id":3,"op":"look","args":{"wallpaper":false,"name":" आशा ","thumb":true}}');
+      await bridge.handle('{"id":4,"op":"look","args":{"name":""}}');
+      await bridge.handle('{"id":5,"op":"wallpaper","args":{"id":"a1b2c3","part":0,"of":2,"data":"QUJD"}}');
+      expect([for (final r in tv.to('/api/look')) jsonDecode(r.body)], [
+        <String, Object?>{},
+        {'layout': 'cinema', 'dim': 33},
+        {'wallpaper': false, 'name': 'आशा', 'thumb': true},
+        {'name': ''},
+      ]);
+      expect([for (final r in tv.to('/api/wallpaper')) jsonDecode(r.body)], [
+        {'id': 'a1b2c3', 'part': 0, 'of': 2, 'data': 'QUJD'},
+      ]);
+      for (final args in [
+        '{"id":"a1b2c3","part":2,"of":2,"data":"QUJD"}',
+        '{"id":"../x","part":0,"of":2,"data":"QUJD"}',
+        '{"id":"a1b2c3","part":0.5,"of":2,"data":"QUJD"}',
+        '{"id":"a1b2c3","part":0,"of":2,"data":"${'A' * (64 * 1024 + 1)}"}',
+      ]) {
+        await bridge.handle('{"id":9,"op":"wallpaper","args":$args}');
+        expect(replies().last['status'], 400);
+      }
+      expect(tv.to('/api/wallpaper'), hasLength(1));
+    });
+
+    test('pickPhoto: the picture as the page can draw it, none, or one that cannot be read', () async {
+      native.photo = Uint8List.fromList([0xFF, 0xD8, 0xFF]);
+      await bridge.handle('{"id":1,"op":"pickPhoto"}');
+      expect(replies().last['data'], {'src': 'data:image/jpeg;base64,/9j/'});
+      native.photo = null;
+      await bridge.handle('{"id":2,"op":"pickPhoto"}');
+      expect(replies().last['data'], {'src': null});
+      native.photoFails = const PhotoFailure('unreadable');
+      await bridge.handle('{"id":3,"op":"pickPhoto"}');
+      expect(replies().last['status'], 422);
+    });
+
+    test('search on an Orbit TV: YouTube\'s results as a link, else the TV\'s own search with the words', () async {
+      await pair();
+      await bridge.handle('{"id":1,"op":"search","args":{"text":" हनुमान चालीसा ","youTube":true}}');
+      await bridge.handle('{"id":2,"op":"search","args":{"text":"sholay"}}');
+      expect(
+        (jsonDecode(tv.to('/api/open').single.body) as Map)['url'],
+        'https://www.youtube.com/results?search_query=${Uri.encodeComponent('हनुमान चालीसा')}',
+      );
+      expect(jsonDecode(tv.to('/api/type').single.body), {'text': 'sholay', 'submit': true});
+    });
+
+    test('a TV that was set up on the TV itself: its Home button, taking Orbit off, its app store', () async {
+      await pair();
+      await bridge.handle('{"id":1,"op":"self","args":{"home":"tv"}}');
+      await bridge.handle('{"id":2,"op":"self","args":{"leave":true}}');
+      await bridge.handle('{"id":3,"op":"self","args":{"update":true,"leave":false}}');
+      await bridge.handle('{"id":4,"op":"self"}');
+      expect([for (final r in tv.to('/api/self')) jsonDecode(r.body)], [
+        {'home': 'tv'},
+        {'leave': true},
+        {'update': true},
+        <String, Object?>{},
+      ]);
+      await bridge.handle('{"id":5,"op":"self","args":{"home":"../x"}}');
+      expect(replies().last['status'], 400);
+      expect(tv.to('/api/self'), hasLength(4));
+    });
+
+    test('whether Orbit is in the TVs\' app store is the phone\'s own question, in demo mode too', () async {
+      await bridge.handle('{"id":1,"op":"storeHasOrbit"}');
+      expect(replies().last['data'], {'there': false});
+      inStore = true;
+      await bridge.handle('{"id":2,"op":"storeHasOrbit"}');
+      expect(replies().last['data'], {'there': true});
+      expect(OrbitBridge.phoneOps, contains('storeHasOrbit'));
+    });
+
+    test('the tile and the widget: what can be added, adding one, and the TV they work', () async {
+      await bridge.handle('{"id":1,"op":"phone"}');
+      expect((replies().last['data']! as Map)['quick'], ['tile', 'widget']);
+      await bridge.handle('{"id":2,"op":"quickAdd","args":{"what":"tile"}}');
+      expect(replies().last['data'], {'added': true});
+      await bridge.handle('{"id":3,"op":"quickAdd","args":{"what":"icon"}}');
+      expect(replies().last['status'], 400);
+      expect(native.quickAdded, ['tile']);
+
+      await pair();
+      expect(native.quickTvs.last, 'Family room');
+      final told = native.quickTvs.length;
+      await bridge.handle('{"id":4,"op":"status"}');
+      expect(native.quickTvs, hasLength(told), reason: 'told once for each TV');
+      await bridge.handle('{"id":5,"op":"forget"}');
+      expect(native.quickTvs.last, isNull);
+    });
+
+    test('a share that started Orbit waits for the page; one while it runs goes at once; each is given once', () async {
+      native.shared = const Shared('Bhajan\nhttps://youtu.be/dQw4w9WgXcQ?si=x', title: 'Watch "Bhajan"');
+      expect(events('shared'), isEmpty);
+      await bridge.handle('{"id":1,"op":"hello"}');
+      await Future<void>.delayed(Duration.zero);
+      expect(events('shared').map((e) => e['data']), [
+        {
+          'text': 'Bhajan\nhttps://youtu.be/dQw4w9WgXcQ?si=x',
+          'title': 'Watch "Bhajan"',
+          'url': 'https://youtu.be/dQw4w9WgXcQ?si=x',
+          'video': true,
+        },
+      ]);
+
+      native.shared = const Shared('just words');
+      native.sharedHandler!();
+      await Future<void>.delayed(Duration.zero);
+      expect(events('shared').last['data'], {'text': 'just words', 'title': null, 'url': null, 'video': false});
+
+      // Nothing new to take, or only blanks: no event.
+      native.sharedHandler!();
+      native.shared = const Shared('  ');
+      native.sharedHandler!();
+      await Future<void>.delayed(Duration.zero);
+      expect(events('shared'), hasLength(2));
+    });
+
     test('language: one language\'s texts from the app\'s assets, read only when asked; never a path', () async {
       final asked = <String>[];
       final withTexts = OrbitBridge(
@@ -215,7 +426,9 @@ void main() {
       expect((sent.first['data'] as Map)['state'], isA<String>());
       expect(sent.skip(1).take(4).map((m) => m['event']), ['status', 'account', 'lifecycle', 'volumeKey']);
       expect(events('account').single['data'], {
+        'available': false,
         'signedIn': false,
+        'provider': null,
         'email': null,
         'tvLinked': false,
         'tvOnline': false,

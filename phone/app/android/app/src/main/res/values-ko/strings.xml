@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="quick_widget">Orbit을 열지 않고 볼륨, 음소거, 재생, 절전</string>
+    <string name="quick_open">리모컨 열기</string>
+    <string name="quick_choose">Orbit에서 TV를 선택하세요</string>
+    <string name="quick_no_tv">Orbit을 열어 TV를 다시 페어링하세요</string>
+    <string name="quick_away">TV가 응답하지 않아요</string>
+    <string name="quick_cannot">이 TV에서는 할 수 없어요</string>
+    <string name="volume_down">볼륨 낮추기</string>
+    <string name="mute">음소거</string>
+    <string name="volume_up">볼륨 높이기</string>
+    <string name="play">재생 또는 일시중지</string>
+    <string name="sleep">절전</string>
+</resources>

@@ -4,7 +4,7 @@
 //
 //   - the page's own words: t("..."), tn(n, "one", "other"), mark("...") in phone/ui/src
 //   - messages that come from outside the page and are translated where they show (tm): Flutter's errors
-//     (phone/app/lib), the TV's answers (launcher's PhonePortal and OrbitCloud), the setup scripts' failures
+//     (phone/app/lib), the TV's answers (launcher's PhonePortal, PhoneDesk and OrbitCloud), the setup scripts' failures
 //     (setup/tv/*.sh), and the demo's pretend TV (mock*.ts)
 //   - the setup catalog's names and questions (phone/ui/src/setup/catalog.json)
 //
@@ -121,8 +121,8 @@ for (const file of walk(path.join(repo, "phone/app/lib"), (p) => p.endsWith(".da
   }
 }
 
-// The TV's door: "..." strings in PhonePortal and OrbitCloud that are its answers to the phone.
-for (const name of ["PhonePortal.java", "OrbitCloud.java"]) {
+// The TV's door: "..." strings in PhonePortal, PhoneDesk and OrbitCloud that are its answers to the phone.
+for (const name of ["PhonePortal.java", "PhoneDesk.java", "OrbitCloud.java"]) {
   const file = path.join(repo, "launcher/app/src/main/java/com/gathin/tvhome", name);
   for (const line of fs.readFileSync(file, "utf8").split("\n")) {
     if (/^\s*(\/\/|\*)|Log\.\w\(/.test(line)) continue;

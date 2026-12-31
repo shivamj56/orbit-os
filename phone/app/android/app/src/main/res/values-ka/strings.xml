@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="quick_widget">ხმა, ხმის გამორთვა, დაკვრა და ძილი Orbit-ის გახსნის გარეშე</string>
+    <string name="quick_open">პულტის გახსნა</string>
+    <string name="quick_choose">აირჩიეთ თქვენი ტელევიზორი Orbit-ში</string>
+    <string name="quick_no_tv">გახსენით Orbit, რომ ტელევიზორი ხელახლა დააწყვილოთ</string>
+    <string name="quick_away">ტელევიზორი არ პასუხობს</string>
+    <string name="quick_cannot">ამ ტელევიზორს ეს არ შეუძლია</string>
+    <string name="volume_down">ხმის დაწევა</string>
+    <string name="mute">ხმის გამორთვა</string>
+    <string name="volume_up">ხმის აწევა</string>
+    <string name="play">დაკვრა ან პაუზა</string>
+    <string name="sleep">ძილი</string>
+</resources>

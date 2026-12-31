@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="quick_widget">Helitugevus, vaigistamine, esitamine ja unetaimer Orbitit avamata</string>
+    <string name="quick_open">Ava pult</string>
+    <string name="quick_choose">Vali Orbitis oma teler</string>
+    <string name="quick_no_tv">Teleri uuesti sidumiseks ava Orbit</string>
+    <string name="quick_away">Teler ei vasta</string>
+    <string name="quick_cannot">See teler seda ei saa</string>
+    <string name="volume_down">Vaiksemaks</string>
+    <string name="mute">Vaigista</string>
+    <string name="volume_up">Valjemaks</string>
+    <string name="play">Esita või peata</string>
+    <string name="sleep">Uni</string>
+</resources>

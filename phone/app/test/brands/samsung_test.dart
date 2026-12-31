@@ -28,8 +28,16 @@ class FakeTv {
   final List<Map<String, Object?>> received = [];
   final List<Map<String, String>> connects = []; // query of every socket
   final List<WebSocket> sockets = [];
+  final List<StreamSubscription<Object?>> _listening = [];
+
+  /// A set that never answers a ping: it lets the phone in and reads nothing from then on.
+  bool deaf = false;
   final List<String> restLaunches = [];
   int restLaunchStatus = 200;
+
+  /// DIAL's door for YouTube: what was posted to it, and its answer (404: a set without it).
+  final List<String> dialled = [];
+  int dialStatus = 201;
 
   List<Map<String, Object?>> installed = [];
   bool answerIcons = true;
@@ -92,6 +100,10 @@ class FakeTv {
       restLaunches.add(path.substring('/api/v2/applications/'.length));
       req.response.statusCode = restLaunchStatus;
       await req.response.close();
+    } else if (path == '/ws/apps/YouTube' && req.method == 'POST') {
+      dialled.add(await utf8.decodeStream(req));
+      req.response.statusCode = dialStatus;
+      await req.response.close();
     } else if (path == '/api/v2/channels/samsung.remote.control' && WebSocketTransformer.isUpgradeRequest(req)) {
       await _onSocket(req);
     } else {
@@ -110,11 +122,14 @@ class FakeTv {
     }
     final ws = await WebSocketTransformer.upgrade(req);
     sockets.add(ws);
-    ws.listen((Object? raw) {
-      final message = (jsonDecode(raw! as String) as Map).cast<String, Object?>();
-      received.add(message);
-      _answer(ws, message);
-    });
+    _listening.add(
+      ws.listen((Object? raw) {
+        final message = (jsonDecode(raw! as String) as Map).cast<String, Object?>();
+        received.add(message);
+        _answer(ws, message);
+      }),
+    );
+    if (deaf) unplug();
 
     if (query['token'] == issuedToken) {
       ws.add(
@@ -158,6 +173,13 @@ class FakeTv {
           'data': {'iconPath': path, 'imageBase64': base64.encode(iconBytes)},
         }),
       );
+    }
+  }
+
+  /// The plug is out: nothing is read or answered any more, not even a ping, and nobody closes the connection.
+  void unplug() {
+    for (final listening in _listening) {
+      listening.pause();
     }
   }
 
@@ -238,7 +260,9 @@ void main() {
     bool wss = false,
     bool withUpnp = false,
     Duration allowWait = const Duration(seconds: 3),
+    Duration promptAfter = const Duration(milliseconds: 700),
     Duration timeout = const Duration(seconds: 2),
+    Duration ping = const Duration(seconds: 10),
     String appName = 'Orbit',
   }) async {
     if (wss) {
@@ -253,8 +277,11 @@ void main() {
       port: tv.secure?.port ?? await closedPort(),
       restPort: tv.rest.port,
       upnpPort: tv.upnp?.port ?? await closedPort(),
+      dialPort: await closedPort(),
       allowWait: allowWait,
+      promptAfter: promptAfter,
       timeout: timeout,
+      ping: ping,
     );
     made.add(samsung);
     return samsung;
@@ -283,6 +310,8 @@ void main() {
         Cap.launch,
         Cap.power,
         Cap.settings,
+        Cap.open,
+        Cap.source,
       });
     });
 
@@ -353,6 +382,33 @@ void main() {
         throwsA(isA<BrandRefused>().having((e) => e.reason, 'reason', BrandRefused.timeout)),
       );
       expect(s.isOpen, isFalse);
+    });
+
+    test('a TV that lets nobody in at once is asking; one that has the phone\'s token, or is off, is not', () async {
+      Future<int> asked(SamsungTv s) async {
+        var asked = 0;
+        s.onPrompt = () => asked++;
+        await s.connect().then<void>((_) {}, onError: (Object _) {});
+        await pause(60);
+        return asked;
+      }
+
+      const soon = Duration(milliseconds: 40);
+      const wait = Duration(milliseconds: 300);
+      tv.prompt = Prompt.silent;
+      expect(await asked(await make(promptAfter: soon, allowWait: wait)), 1);
+      expect(await asked(await make(promptAfter: soon, allowWait: wait, secret: 'kept-token')), 0);
+      tv.prompt = Prompt.deny;
+      expect(await asked(await make(promptAfter: soon, allowWait: wait)), 0, reason: 'it answered at once');
+      final off = SamsungTv(
+        address: '127.0.0.1',
+        restPort: await closedPort(),
+        port: await closedPort(),
+        promptAfter: soon,
+        timeout: wait,
+      );
+      made.add(off);
+      expect(await asked(off), 0);
     });
 
     test('a socket the TV refuses is the external-device setting', () async {
@@ -561,6 +617,31 @@ void main() {
       expect(tv.restLaunches, isEmpty);
     });
 
+    test('a YouTube link opens through DIAL and may wait for OK; without DIAL, and for any other link, the browser', () async {
+      final s = await make();
+      await s.connect();
+      expect(await s.open(Uri.parse('https://youtu.be/dQw4w9WgXcQ')), Opened.youTubeWaits);
+      expect(tv.dialled, ['v=dQw4w9WgXcQ']);
+      expect(tv.received.where((m) => (m['params']! as Map)['event'] == 'ed.apps.launch'), isEmpty);
+
+      tv.dialStatus = 404;
+      expect(await s.open(Uri.parse('https://youtu.be/dQw4w9WgXcQ')), Opened.link);
+      expect(await s.open(Uri.parse('https://example.com/a')), Opened.link);
+      await pause();
+      Map<String, Object?> browser(String link) => {
+        'method': 'ms.channel.emit',
+        'params': {
+          'event': 'ed.apps.launch',
+          'to': 'host',
+          'data': {'appId': 'org.tizen.browser', 'action_type': 'NATIVE_LAUNCH', 'metaTag': link},
+        },
+      };
+      expect(tv.received.where((m) => (m['params']! as Map)['event'] == 'ed.apps.launch'), [
+        browser('https://www.youtube.com/watch?v=dQw4w9WgXcQ'),
+        browser('https://example.com/a'),
+      ]);
+    });
+
     test('no list known: the REST launch goes first and the socket is left alone', () async {
       final s = await make();
       await s.connect();
@@ -669,6 +750,45 @@ void main() {
       expect(tv.prompts, 1); // no new prompt
       expect(tv.commands, [keyJson('KEY_UP')]);
       expect(closed, 1);
+    });
+
+    test('a TV that vanishes without a word is noticed; one that is there is left alone', () async {
+      final s = await make(ping: const Duration(milliseconds: 100));
+      var closed = 0;
+      s.onClosed = () => closed++;
+      await s.connect();
+      await pause(600);
+      expect((s.isOpen, closed), (true, 0));
+      tv.unplug();
+      await pause(500);
+      expect((s.isOpen, closed), (false, 1));
+    });
+
+    test('away from the screen nothing is asked of the TV', () async {
+      final s = await make(ping: const Duration(milliseconds: 60));
+      s.inFront = false;
+      var closed = 0;
+      s.onClosed = () => closed++;
+      await s.connect();
+      tv.unplug();
+      await pause(400);
+      expect(closed, 0);
+      s.inFront = true;
+      await pause(400);
+      expect(closed, 1);
+    });
+
+    test('a set that never answers a ping loses its connection once, not every time', () async {
+      tv.deaf = true;
+      final s = await make(ping: const Duration(milliseconds: 60));
+      var closed = 0;
+      s.onClosed = () => closed++;
+      await s.connect();
+      await pause(400);
+      expect((s.isOpen, closed), (false, 1));
+      await s.connect();
+      await pause(400);
+      expect((s.isOpen, closed), (true, 1));
     });
 
     test('close() ends it for good: no onClosed, and commands fail', () async {

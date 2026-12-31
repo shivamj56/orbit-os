@@ -46,18 +46,21 @@ class _Seen {
 void main() {
   late HttpServer server;
   late List<_Seen> seen;
+  late List<Map<String, String>> queries;
   late Map<String, (int, String, String)> routes;
   late RokuTv tv;
 
   setUp(() async {
     seen = [];
+    queries = [];
     routes = {'/query/device-info': (200, _info(), 'text/xml')};
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((req) async {
       seen.add(_Seen(req.method, req.uri.path));
+      queries.add(req.uri.queryParameters);
       final r = routes[req.uri.path];
       if (r == null) {
-        if (req.uri.path.startsWith('/keypress/') || req.uri.path.startsWith('/launch/')) {
+        if (const ['/keypress/', '/launch/', '/search/'].any(req.uri.path.startsWith)) {
           req.response.statusCode = 200;
         } else {
           req.response.statusCode = 404;
@@ -89,7 +92,7 @@ void main() {
     expect(tv.secret, isNull);
     expect(tv.pairingWay, PairingWay.none);
     expect(tv.kind, TvKind.roku);
-    expect(tv.caps, {Cap.keys, Cap.media, Cap.type, Cap.apps, Cap.launch, Cap.settings, Cap.nowPlaying});
+    expect(tv.caps, {Cap.keys, Cap.media, Cap.type, Cap.apps, Cap.launch, Cap.settings, Cap.nowPlaying, Cap.open, Cap.search});
   });
 
   test('a TV: owner name wins, TV caps appear', () async {
@@ -184,6 +187,38 @@ void main() {
     final apps = await tv.apps();
     expect(apps.map((a) => a.label).toList(), ['Café', 'Netflix', 'Pandora', 'Prime & Video', 'Roku Channel — Menu']);
     expect(apps.map((a) => a.id).toList(), ['14', '12', '28', '13', '9']);
+  });
+
+  test('a Roku TV lists its inputs and opens one; a player has none', () async {
+    routes['/query/apps'] = (200, _appsXml, 'text/xml');
+    await tv.connect();
+    expect(tv.caps, isNot(contains(Cap.inputs)));
+    routes['/query/device-info'] = (200, _info(tv: true), 'text/xml');
+    await tv.connect();
+    expect(tv.caps, contains(Cap.inputs));
+    expect(await tv.inputs(), const [TvInput('tvinput.hdmi1', 'HDMI 1')]);
+    await tv.input('tvinput.hdmi1');
+    expect(seen.last.toString(), 'POST /launch/tvinput.hdmi1');
+  });
+
+  test('search is the Roku\'s own, over every channel or only YouTube', () async {
+    await tv.connect();
+    await tv.search('evening raga');
+    expect(seen.last.toString(), 'POST /search/browse');
+    expect(queries.last, {'keyword': 'evening raga'});
+    await tv.search('हनुमान चालीसा', youTube: true);
+    expect(queries.last, {'keyword': 'हनुमान चालीसा', 'provider': 'YouTube'});
+  });
+
+  test('open: a YouTube video by its id; a Roku has nothing for any other link', () async {
+    await tv.connect();
+    expect(await tv.open(Uri.parse('https://youtu.be/dQw4w9WgXcQ')), Opened.youTube);
+    expect(seen.last.toString(), 'POST /launch/837');
+    expect(queries.last, {'contentID': 'dQw4w9WgXcQ', 'mediaType': 'live'});
+    await expectLater(
+      tv.open(Uri.parse('https://example.com/')),
+      throwsA(isA<BrandError>().having((e) => e.unsupported, 'unsupported', isTrue)),
+    );
   });
 
   test('launch posts the id; icon returns type and bytes, null when missing', () async {

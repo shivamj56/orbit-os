@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { TvRef } from "../bridge";
+import { pass, pretendApp } from "../pretend-app";
 import { TRIAL_SECONDS, trialClock } from "./flow";
 import { applyOutput, freshRun, runWentWell, trialRows, untrialRows, whatStopped } from "./lines";
 
@@ -118,6 +120,55 @@ describe("taking Orbit off after a trial", () => {
     const run = applyOutput(freshRun(), "@orbit step home start\n@orbit step home fail Orbit Home is still the home screen\n@orbit done ok\n@orbit-exit 0");
     expect(runWentWell(run)).toBe(false);
     expect(whatStopped(run, "untrial")).toEqual({ text: "Orbit Home is still the home screen", detail: undefined });
+  });
+});
+
+describe("taking Orbit OS off, on a phone that did not set the TV up", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+  const TV: TvRef = { name: "Family room", address: "192.168.1.20", port: 8090 };
+  const GONE = "removed dev.shiv.orbit.home";
+
+  /** Undo, from Settings to its Done; true when the phone was told to forget the TV. */
+  async function letsGo(tv: TvRef, ...said: string[]) {
+    const app = await pretendApp(() => import("./flow"), {
+      setupProbe: () => ({ open: true }),
+      setupConnect: () => ({ model: "BRAVIA 4K", manufacturer: "Sony", brand: "Sony", device: "bravia", sdk: 34, release: "14" }),
+      setupRecord: () => ({ record: null }),
+      setupShell: () => ({ out: "" }),
+      setupPush: () => ({ bytes: 1 }),
+      setupClose: () => ({}),
+      setupRun: () => {
+        for (const line of [...said, "@orbit done ok"]) app.say("setupLine", { line });
+        return { exit: 0 };
+      },
+      status: () => ({ state: "connected", tv }),
+    });
+    const flow = app.module;
+    flow.openSetup("undo", tv);
+    await pass();
+    flow.confirmUndo();
+    await pass(1500);
+    expect(flow.flowNow().conn.state).toBe("connected");
+    flow.continueFromAllow();
+    await pass(500);
+    expect(flow.flowNow().step).toBe("undone");
+    flow.finishUndo();
+    await pass(500);
+    expect(flow.flowNow().open).toBe(false);
+    return app.asked("forget").length === 1;
+  }
+
+  it("lets go of the TV, which has no Orbit to answer any more", async () => {
+    expect(await letsGo(TV, "@orbit step home ok", GONE, "@orbit step apps ok")).toBe(true);
+  });
+
+  it("keeps a TV that Orbit Home stays on, and one the phone reaches through Google's own remote", async () => {
+    expect(await letsGo(TV, "@orbit step home ok", "@orbit step apps ok")).toBe(false);
+    expect(await letsGo({ ...TV, port: 6466, kind: "androidtv" }, "@orbit step home ok", GONE, "@orbit step apps ok")).toBe(false);
   });
 });
 

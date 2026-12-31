@@ -6,7 +6,10 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orbit/bridge/orbit_bridge.dart';
 import 'package:orbit/setup/setup_host.dart';
+import 'package:orbit/tv/brands/brand.dart';
+import 'package:orbit/tv/brands/direct_link.dart';
 import 'package:orbit/tv/icon_cache.dart';
+import 'package:orbit/tv/remote.dart';
 import 'package:orbit/tv/tv_link.dart';
 import 'package:orbit/tv/tv_store.dart';
 
@@ -20,6 +23,11 @@ class FakeSetupHost implements SetupHost {
 
   final List<String> calls = [];
   Duration? scannedWindow;
+
+  /// What [scan] sees.
+  List<Map<String, Object?>> tvs = [
+    {'name': 'Family room', 'address': '192.168.1.7', 'model': 'MiTV-AXFU0', 'orbit': true},
+  ];
   Map<String, Object?>? savedRecord;
   String? savedKey;
 
@@ -40,11 +48,7 @@ class FakeSetupHost implements SetupHost {
   Future<Map<String, Object?>> scan(Duration window) async {
     calls.add('scan');
     scannedWindow = window;
-    return {
-      'tvs': [
-        {'name': 'Family room', 'address': '192.168.1.7', 'model': 'MiTV-AXFU0', 'orbit': true},
-      ],
-    };
+    return {'tvs': tvs};
   }
 
   @override
@@ -118,6 +122,24 @@ class FakeSetupHost implements SetupHost {
   }
 }
 
+/// The search for TVs of other makes: [tvs] on the Wi-Fi, and [typed] at its own address only.
+class FakeFinder implements BrandFinder {
+  FakeFinder({this.tvs = const [], this.typed});
+
+  final List<BrandFound> tvs;
+  final BrandFound? typed;
+  final List<String> probed = [];
+
+  @override
+  Future<List<BrandFound>> run(void Function(List<BrandFound> sofar) onUpdate) async => tvs;
+
+  @override
+  Future<BrandFound?> probe(String address) async {
+    probed.add(address);
+    return typed?.address == address ? typed : null;
+  }
+}
+
 void main() {
   late FakeSetupHost setup;
   late FakeNative native;
@@ -144,6 +166,77 @@ void main() {
     for (final m in sent)
       if (m.containsKey('event') && (name == null || m['event'] == name)) m,
   ];
+
+  // Orbit OS goes on Android TV only. An LG has no developer options in its settings, so Orbit Setup must know it for
+  // an LG, whatever else it answers as (phone/SPEC.md, "Every TV").
+  group('TVs Orbit OS cannot go on', () {
+    const lg = BrandFound(kind: TvKind.lg, name: 'LG OLED', address: '192.168.1.30', model: 'OLED55C3PSA');
+    const lgEntry = {'name': 'LG OLED', 'address': '192.168.1.30', 'port': 3001, 'kind': 'lg', 'model': 'OLED55C3PSA'};
+
+    OrbitBridge bridgeFinding(FakeFinder finder) => OrbitBridge(
+      remote: TvRemote(
+        wifi: linkFor(null),
+        direct: DirectLink(store: MemoryDirectStore(), make: (tv, secret) => throw UnimplementedError(), finder: finder),
+      )..cloudUnavailable(),
+      native: native,
+      icons: IconCache(directory: native.cacheDirectory),
+      setup: setup,
+    )..attach((script) async => sent.add(messageOf(script)));
+
+    test('an LG that also answers as a Google Cast device is not offered as an Android TV', () async {
+      setup.tvs = [
+        {'name': 'Bedroom', 'address': '192.168.1.40', 'model': 'BRAVIA 4K', 'orbit': false},
+        {'name': 'LG OLED', 'address': '192.168.1.30', 'model': null, 'orbit': false},
+      ];
+      await bridgeFinding(FakeFinder(tvs: [lg])).handle('{"id":1,"op":"setupScan"}');
+      expect(replies().last['data'], {
+        'tvs': [
+          {'name': 'Bedroom', 'address': '192.168.1.40', 'model': 'BRAVIA 4K', 'orbit': false, 'android': false},
+        ],
+        'others': [lgEntry],
+      });
+    });
+
+    test('a Google TV found by its remote service stays a TV to set up', () async {
+      const googleTv = BrandFound(kind: TvKind.androidtv, name: 'Bedroom', address: '192.168.1.40');
+      setup.tvs = [
+        {'name': 'Bedroom', 'address': '192.168.1.40', 'model': 'BRAVIA 4K', 'orbit': false},
+      ];
+      final bridge = bridgeFinding(FakeFinder(tvs: [googleTv]));
+      await bridge.handle('{"id":1,"op":"setupScan"}');
+      expect(replies().last['data'], {
+        'tvs': [
+          {'name': 'Bedroom', 'address': '192.168.1.40', 'model': 'BRAVIA 4K', 'orbit': false, 'android': true},
+        ],
+        'others': <Object?>[],
+      });
+      await bridge.handle('{"id":2,"op":"setupMake","args":{"address":"192.168.1.40"}}');
+      expect(replies().last['data'], {'other': null});
+    });
+
+    test('setupMake: a typed address is asked what it is', () async {
+      final finder = FakeFinder(typed: lg);
+      final bridge = bridgeFinding(finder);
+      await bridge.handle('{"id":1,"op":"setupMake","args":{"address":"192.168.1.30"}}');
+      expect(replies().last['data'], {'other': lgEntry});
+      await bridge.handle('{"id":2,"op":"setupMake","args":{"address":"192.168.1.99"}}');
+      expect(replies().last['data'], {'other': null});
+      expect(finder.probed, ['192.168.1.30', '192.168.1.99']);
+    });
+
+    test('without the search for other makes, every TV is a TV to set up', () async {
+      final bridge = bridgeWith(linkFor(null));
+      await bridge.handle('{"id":1,"op":"setupScan"}');
+      expect(replies().last['data'], {
+        'tvs': [
+          {'name': 'Family room', 'address': '192.168.1.7', 'model': 'MiTV-AXFU0', 'orbit': true, 'android': false},
+        ],
+        'others': <Object?>[],
+      });
+      await bridge.handle('{"id":2,"op":"setupMake","args":{"address":"192.168.1.30"}}');
+      expect(replies().last['data'], {'other': null});
+    });
+  });
 
   group('reply shapes', () {
     test('scan, probe, connect, shell, push, run, close, record', () async {

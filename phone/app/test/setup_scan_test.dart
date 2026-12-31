@@ -10,8 +10,27 @@ void main() {
         const ScannedService(address: '192.168.1.7', orbit: true),
       ]);
       expect(merged, [
-        {'name': 'Family room', 'address': '192.168.1.7', 'model': 'MiTV-AXFU0', 'orbit': true},
+        {'name': 'Family room', 'address': '192.168.1.7', 'model': 'MiTV-AXFU0', 'orbit': true, 'android': false},
       ]);
+    });
+
+    test('Google Cast alone does not show an Android TV; its remote service does, whatever the order', () {
+      const cast = ScannedService(address: '192.168.1.30', fn: 'LG OLED');
+      const remote = ScannedService(address: '192.168.1.40', serviceName: 'Bedroom', android: true);
+      const castToo = ScannedService(address: '192.168.1.40', fn: 'Bedroom', model: 'BRAVIA 4K');
+      for (final seen in [
+        [cast, remote, castToo],
+        [castToo, remote, cast],
+      ]) {
+        expect({for (final tv in mergeScan(seen)) tv['name']: tv['android']}, {'Bedroom': true, 'LG OLED': false});
+      }
+    });
+
+    test('a Google Cast speaker is not a TV; an advert that does not say what it is counts as one', () {
+      expect(castHasScreen('4101'), isTrue, reason: 'video out and audio out');
+      expect(castHasScreen('2052'), isFalse, reason: 'audio out only');
+      expect(castHasScreen(null), isTrue);
+      expect(castHasScreen('?'), isTrue);
     });
 
     test('name is TXT fn, else the service name; model is TXT md, else null', () {
@@ -20,8 +39,8 @@ void main() {
         const ScannedService(address: '10.0.0.9', fn: 'Lounge', model: 'AFTKA'),
       ]);
       expect(merged, [
-        {'name': 'Bedroom cast', 'address': '10.0.0.5', 'model': null, 'orbit': false},
-        {'name': 'Lounge', 'address': '10.0.0.9', 'model': 'AFTKA', 'orbit': false},
+        {'name': 'Bedroom cast', 'address': '10.0.0.5', 'model': null, 'orbit': false, 'android': false},
+        {'name': 'Lounge', 'address': '10.0.0.9', 'model': 'AFTKA', 'orbit': false, 'android': false},
       ]);
     });
 
@@ -48,7 +67,7 @@ void main() {
       expect(merged.map((m) => m['address']), ['192.168.1.8', '192.168.1.9', '192.168.1.20']);
       expect(merged[0]['name'], 'Apple');
       // The all-blank entry falls back to the default name.
-      expect(merged.last, {'name': 'TV', 'address': '192.168.1.20', 'model': null, 'orbit': false});
+      expect(merged.last, {'name': 'TV', 'address': '192.168.1.20', 'model': null, 'orbit': false, 'android': false});
     });
   });
 }

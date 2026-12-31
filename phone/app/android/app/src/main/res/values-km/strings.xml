@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="quick_widget">កម្រិតសំឡេង បិទសំឡេង ចាក់ និងដេក ដោយមិនបាច់បើក Orbit</string>
+    <string name="quick_open">បើកឧបករណ៍បញ្ជា</string>
+    <string name="quick_choose">ជ្រើសរើសទូរទស្សន៍របស់អ្នកក្នុង Orbit</string>
+    <string name="quick_no_tv">បើក Orbit ដើម្បីផ្គូផ្គងទូរទស្សន៍ម្ដងទៀត</string>
+    <string name="quick_away">ទូរទស្សន៍មិនឆ្លើយតបទេ</string>
+    <string name="quick_cannot">ទូរទស្សន៍នេះមិនអាចធ្វើបែបនោះបានទេ</string>
+    <string name="volume_down">បន្ថយសំឡេង</string>
+    <string name="mute">បិទសំឡេង</string>
+    <string name="volume_up">បង្កើនសំឡេង</string>
+    <string name="play">ចាក់ ឬផ្អាក</string>
+    <string name="sleep">ដេក</string>
+</resources>

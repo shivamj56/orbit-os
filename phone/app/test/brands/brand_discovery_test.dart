@@ -55,6 +55,36 @@ class _FakeNsd implements MultiNsdBrowser {
   Stream<NsdSighting> browse(Duration window) => Stream.fromIterable(sightings);
 }
 
+class _FakeSweep implements DoorSweep {
+  _FakeSweep(this.doors);
+
+  final List<OpenDoor> doors;
+
+  @override
+  Stream<OpenDoor> sweep(Duration window) => Stream.fromIterable(doors);
+}
+
+/// webOS on its secure port: a WebSocket at the root, behind a certificate it signed itself.
+Future<HttpServer> _webOs() async {
+  final dir = await Directory.systemTemp.createTemp('lg_cert');
+  addTearDown(() => dir.delete(recursive: true));
+  final run = await Process.run('openssl', [
+    'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=webOS', //
+    '-keyout', '${dir.path}/k.pem', '-out', '${dir.path}/c.pem',
+  ]);
+  expect(run.exitCode, 0, reason: '${run.stderr}');
+  final context = SecurityContext()
+    ..useCertificateChain('${dir.path}/c.pem')
+    ..usePrivateKey('${dir.path}/k.pem');
+  final server = await HttpServer.bindSecure(InternetAddress.loopbackIPv4, 0, context);
+  addTearDown(() => server.close(force: true));
+  server.listen((request) async {
+    final socket = await WebSocketTransformer.upgrade(request);
+    socket.listen((_) {});
+  });
+  return server;
+}
+
 /// A port nothing listens on (bound, then released).
 Future<int> _closedPort() async {
   final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
@@ -129,10 +159,12 @@ void main() {
   BrandDiscovery discovery({
     List<SsdpResponse> ssdp = const [],
     List<NsdSighting> nsd = const [],
+    List<OpenDoor>? doors,
     BrandPorts? withPorts,
   }) => BrandDiscovery(
     ssdp: _FakeSsdp(ssdp),
     nsd: _FakeNsd(nsd),
+    sweep: doors == null ? null : _FakeSweep(doors),
     ports: withPorts ?? ports,
     window: const Duration(milliseconds: 300),
     httpTimeout: const Duration(milliseconds: 400),
@@ -250,6 +282,55 @@ void main() {
       expect(found.single.model, 'C1');
     });
 
+    test('LG: a real set calls itself "LG Smart TV" and keeps its model in modelNumber, or only in its name', () async {
+      Future<BrandFound> found(String xml) async {
+        final tv = await serve({'/d': xml});
+        final list = await discovery(
+          ssdp: [_ssdp('127.0.0.1', st: _lgSt, location: 'http://127.0.0.1:${tv.port}/d')],
+        ).run((_) {});
+        return list.single;
+      }
+
+      const name = '<friendlyName>[LG] webOS TV OLED55C3PSA</friendlyName><modelName>LG Smart TV</modelName>';
+      final numbered = await found('$name<modelNumber>OLED55C3PSA</modelNumber>');
+      expect(numbered.name, 'LG OLED55C3PSA');
+      expect(numbered.model, 'OLED55C3PSA');
+      expect((await found(name)).model, 'OLED55C3PSA');
+      expect((await found('<friendlyName>Hall</friendlyName><modelName>LG Smart TV</modelName>')).model, isNull);
+    });
+
+    test('Roku: a TV says its screen size and its software', () async {
+      final tv = await serve({
+        '/query/device-info':
+            '<device-info><model-name>65R613</model-name><screen-size>65</screen-size>'
+            '<software-version>12.5.0</software-version></device-info>',
+      });
+      final found = await discovery(
+        withPorts: BrandPorts(roku: tv.port),
+        ssdp: [_ssdp('127.0.0.1', st: 'roku:ecp')],
+      ).run((_) {});
+      expect((found.single.inches, found.single.software), (65, '12.5.0'));
+    });
+
+    test('what knows a set again at another address: LG says it in its USN, a Roku with its serial number', () async {
+      final lg = await serve({'/d': _lgXml});
+      const uuid = 'uuid:7f3c0f5e-2d6b-4b5a-9d3e-1c2b3a4d5e6f';
+      final lgs = await discovery(
+        ssdp: [_ssdp('127.0.0.1', st: _lgSt, location: 'http://127.0.0.1:${lg.port}/d', usn: '$uuid::$_lgSt')],
+      ).run((_) {});
+      expect(lgs.single.id, uuid);
+
+      final roku = await serve({
+        '/query/device-info':
+            '<device-info><serial-number>YN00X1</serial-number><model-name>Roku Ultra</model-name></device-info>',
+      });
+      final rokus = await discovery(
+        withPorts: BrandPorts(roku: roku.port),
+        ssdp: [_ssdp('127.0.0.1', st: 'roku:ecp')],
+      ).run((_) {});
+      expect(rokus.single.id, 'YN00X1');
+    });
+
     test('LG: a LOCATION naming another machine is not fetched; the answer falls back to "LG TV"', () async {
       final found = await discovery(
         ssdp: [_ssdp('127.0.0.1', st: _lgSt, location: 'http://127.0.0.2:$closed/d.xml')],
@@ -328,6 +409,21 @@ void main() {
         BrandFound(kind: TvKind.androidtv, name: 'Living Room TV', address: '10.0.0.5', port: 6467),
         BrandFound(kind: TvKind.androidtv, name: 'Study', address: '10.0.0.6', port: 6466),
       ]);
+    });
+
+    test('Android TV: TXT bt is its MAC address, the one its certificate names', () async {
+      final found = await discovery(
+        nsd: const [
+          NsdSighting(
+            type: '_androidtvremote2._tcp',
+            name: 'Living Room TV',
+            address: '10.0.0.5',
+            port: 6466,
+            txt: {'bt': 'AA:BB:CC:DD:EE:FF'},
+          ),
+        ],
+      ).run((_) {});
+      expect(found.single.mac, 'AA:BB:CC:DD:EE:FF');
     });
 
     test('Fire TV: TXT n when present, else the service name; port 5555', () async {
@@ -453,6 +549,101 @@ void main() {
       final watch = Stopwatch()..start();
       expect(await d.run((_) {}), isEmpty);
       expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
+    });
+  });
+
+  group('on an iPhone, without SSDP', () {
+    const here = '127.0.0.1';
+
+    test('AirPlay says the maker: Samsung, LG and Roku; the rest are found another way or not at all', () {
+      TvKind? of(String? maker) => BrandDiscovery.classifyAirPlay({'manufacturer': ?maker});
+      expect(of('Samsung'), TvKind.samsung);
+      expect(of('Samsung Electronics'), TvKind.samsung);
+      expect(of('LG'), TvKind.lg);
+      expect(of('LG Electronics'), TvKind.lg);
+      expect(of('LGE'), TvKind.lg);
+      expect(of('Roku'), TvKind.roku);
+      for (final other in ['Sony', 'Apple Inc.', 'Sonos', 'LGoldberg', '', null]) {
+        expect(of(other), isNull, reason: '$other');
+      }
+    });
+
+    test('an open door is a TV only when it answers as one', () async {
+      final tv = await serve({'/api/v2/': _samsungJson()});
+      final roku = await serve({'/query/device-info': _rokuXml});
+      final samsung = await discovery(
+        withPorts: BrandPorts(samsungRest: tv.port, samsungWss: 9002),
+        doors: const [OpenDoor(TvKind.samsung, here)],
+      ).run((_) {});
+      expect(samsung.single.name, 'Samsung 7 Series (55)');
+      final found = await discovery(
+        withPorts: BrandPorts(roku: roku.port),
+        doors: const [OpenDoor(TvKind.roku, here)],
+      ).run((_) {});
+      expect(found.single.name, 'Kitchen');
+
+      // A developer's computer with the same ports open is no TV, whichever make it is taken for.
+      final computer = await serve({'/': 'hello'});
+      final none = await discovery(
+        withPorts: BrandPorts(
+          samsungRest: computer.port,
+          roku: computer.port,
+          lgWss: computer.port,
+          lgWs: computer.port,
+        ),
+        doors: [
+          for (final kind in [TvKind.samsung, TvKind.lg, TvKind.roku]) OpenDoor(kind, here),
+        ],
+      ).run((_) {});
+      expect(none, isEmpty);
+    });
+
+    test('an LG is known by its WebSocket, and by the name and model AirPlay gives, whichever comes first', () async {
+      final tv = await _webOs();
+      final withPorts = BrandPorts(lgWs: closed, lgWss: tv.port);
+      final bare = await discovery(withPorts: withPorts, doors: const [OpenDoor(TvKind.lg, here)]).run((_) {});
+      expect((bare.single.kind, bare.single.name, bare.single.model), (TvKind.lg, 'LG TV', null));
+
+      const advert = NsdSighting(
+        type: kAirPlayType,
+        name: '[LG] webOS TV OLED55C3PSA',
+        address: here,
+        port: 7000,
+        txt: {'manufacturer': 'LG', 'model': 'OLED55C3PSA'},
+      );
+      for (final doors in [
+        const <OpenDoor>[],
+        const [OpenDoor(TvKind.lg, here)],
+      ]) {
+        final found = await discovery(withPorts: withPorts, nsd: const [advert], doors: doors).run((_) {});
+        final lg = found.single;
+        expect((lg.kind, lg.name, lg.model, lg.port), (TvKind.lg, 'LG OLED55C3PSA', 'OLED55C3PSA', tv.port));
+      }
+    });
+
+    test('a soundbar with AirPlay has its maker but no TV door', () async {
+      final found = await discovery(
+        nsd: const [
+          NsdSighting(type: kAirPlayType, name: 'Soundbar', address: here, txt: {'manufacturer': 'Samsung'}),
+          NsdSighting(type: kAirPlayType, name: 'Speaker', address: here, txt: {'manufacturer': 'LG'}),
+          NsdSighting(type: kAirPlayType, name: 'HomePod', address: here, txt: {'manufacturer': 'Apple Inc.'}),
+        ],
+        doors: const [],
+      ).run((_) {});
+      expect(found, isEmpty);
+    });
+
+    test('the sweep finds the open doors among its addresses, and ends', () async {
+      final tv = await serve({'/api/v2/': _samsungJson()});
+      final sweep = SubnetDoorSweep(
+        ports: BrandPorts(samsungRest: tv.port, lgWss: closed, roku: closed),
+        connectTimeout: const Duration(milliseconds: 200),
+        targets: () async => ['127.0.0.2', here, '127.0.0.3'],
+      );
+      final doors = await sweep.sweep(const Duration(seconds: 2)).toList();
+      expect(doors.map((d) => (d.kind, d.address)), [(TvKind.samsung, here)]);
+      final nowhere = SubnetDoorSweep(targets: () async => const []);
+      expect(await nowhere.sweep(const Duration(seconds: 1)).toList(), isEmpty);
     });
   });
 

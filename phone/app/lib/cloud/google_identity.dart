@@ -32,6 +32,11 @@ abstract interface class GoogleIdentity {
 
   /// Signs out and takes back every permission this app was given (Drive too): when the account is deleted.
   Future<void> revoke();
+
+  /// The Google account this phone uses with Orbit: the one from this run, else Google's quiet sign-in, else (with
+  /// [prompt]) Google's sheet; null when there is none and nothing may be shown. For an Apple account's Drive backups.
+  /// Throws [DriveError] when Google says no.
+  Future<String?> accountEmail({bool prompt = true});
 }
 
 /// [GoogleIdentity] with google_sign_in 7 (Credential Manager), serverClientId = the web client, so the ID token's
@@ -109,11 +114,26 @@ class PluginGoogleIdentity implements GoogleIdentity, DriveAuthorizer {
   // ---- Drive (backups) ----
 
   @override
+  Future<String?> accountEmail({bool prompt = true}) async {
+    try {
+      await _ready();
+      final kept = _account;
+      if (kept != null) return kept.email;
+      final quiet = GoogleSignIn.instance.attemptLightweightAuthentication();
+      final found = quiet == null ? null : await quiet;
+      if (found != null) return (_account = found).email;
+      if (!prompt) return null;
+      return (_account = await GoogleSignIn.instance.authenticate(scopeHint: const [kDriveAppDataScope])).email;
+    } on GoogleSignInException catch (e) {
+      throw describeDrive(e);
+    }
+  }
+
+  @override
   Future<String?> accessToken(String email, {bool prompt = true}) async {
     try {
       await _ready();
-      final account = await _accountFor(email, prompt: prompt);
-      if (account == null) return null;
+      final account = await _accountFor(email, drive: prompt);
       final client = account.authorizationClient;
       final have = await client.authorizationForScopes(const [kDriveAppDataScope]);
       if (have != null) return have.accessToken;
@@ -121,7 +141,9 @@ class PluginGoogleIdentity implements GoogleIdentity, DriveAuthorizer {
       // Google's own sheet: "Orbit wants to see, create and delete its own configuration data in your Google Drive".
       return (await client.authorizeScopes(const [kDriveAppDataScope])).accessToken;
     } on GoogleSignInException catch (e) {
-      throw describeDrive(e);
+      final error = describeDrive(e);
+      // Without [prompt] only the account was asked for, never Drive: the sheet that was closed is that one.
+      throw !prompt && identical(error, _refused) ? _otherAccount(email) : error;
     } on DriveError {
       rethrow;
     } on Object catch (e) {
@@ -132,20 +154,23 @@ class PluginGoogleIdentity implements GoogleIdentity, DriveAuthorizer {
 
   /// The signed-in account, as google_sign_in knows it: the one kept from this run, else Google's quiet sign-in, else
   /// Google's account sheet. Another account chosen there is refused (the backups go to the signed-in one's Drive).
-  Future<GoogleSignInAccount?> _accountFor(String email, {required bool prompt}) async {
+  /// The sheet comes up without [drive] too, when an account is deleted: Google answering for nobody says nothing about
+  /// Drive, and taken for "never allowed" it would leave the backups there without a word.
+  Future<GoogleSignInAccount> _accountFor(String email, {required bool drive}) async {
     bool same(GoogleSignInAccount? a) => a != null && a.email.toLowerCase() == email.toLowerCase();
     if (same(_account)) return _account!;
     final quiet = GoogleSignIn.instance.attemptLightweightAuthentication();
     final found = quiet == null ? null : await quiet;
     if (same(found)) return _account = found!;
-    if (!prompt) return null;
-    final chosen = await GoogleSignIn.instance.authenticate(scopeHint: const [kDriveAppDataScope]);
+    final chosen = await GoogleSignIn.instance.authenticate(scopeHint: [if (drive) kDriveAppDataScope]);
     if (same(chosen)) return _account = chosen;
-    throw DriveError(
-      'noAccount',
-      'Choose $email in Google\'s sheet: the backups go to the Drive of the account Orbit is signed in with.',
-    );
+    throw _otherAccount(email);
   }
+
+  static DriveError _otherAccount(String email) => DriveError(
+    'noAccount',
+    'Choose $email in Google\'s sheet: the backups go to the Drive of the account Orbit is signed in with.',
+  );
 
   @override
   Future<void> forget(String token) async {

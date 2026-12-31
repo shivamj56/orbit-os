@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="quick_widget">ປັບສຽງ, ປິດສຽງ, ຫຼິ້ນ ແລະ ພັກເຄື່ອງ ໂດຍບໍ່ຕ້ອງເປີດ Orbit</string>
+    <string name="quick_open">ເປີດຣີໂໝດ</string>
+    <string name="quick_choose">ເລືອກໂທລະທັດຂອງທ່ານໃນ Orbit</string>
+    <string name="quick_no_tv">ເປີດ Orbit ເພື່ອຈັບຄູ່ໂທລະທັດອີກຄັ້ງ</string>
+    <string name="quick_away">ໂທລະທັດບໍ່ຕອບສະໜອງ</string>
+    <string name="quick_cannot">ໂທລະທັດເຄື່ອງນີ້ເຮັດແບບນັ້ນບໍ່ໄດ້</string>
+    <string name="volume_down">ຫຼຸດສຽງ</string>
+    <string name="mute">ປິດສຽງ</string>
+    <string name="volume_up">ເພີ່ມສຽງ</string>
+    <string name="play">ຫຼິ້ນ ຫຼື ຢຸດຊົ່ວຄາວ</string>
+    <string name="sleep">ພັກເຄື່ອງ</string>
+</resources>

@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import gsap from "gsap";
 import { FRAG, VERT } from "./shader";
 import { introPhase, registerGlobe } from "../intro/store";
-import { axisAngle, inverseMat3, multiply, normalize, type Quat } from "./quat";
+import { axisAngle, inverseMat3, multiply, normalize, rolled, type Quat } from "./quat";
 import { t } from "../i18n";
 
 export type Dir = "up" | "down" | "left" | "right";
@@ -146,9 +146,7 @@ export function Globe({ mode, asleep = false, speed = 1, onStep, onTap, onLong, 
     // ---- rolling ----
     const radius = () => (side / 2) * SPHERE;
     const roll = (dx: number, dy: number) => {
-      const len = Math.hypot(dx, dy);
-      if (len < 1e-4) return;
-      s.q = normalize(multiply(axisAngle(dy, dx, 0, len / radius()), s.q));
+      s.q = rolled(s.q, dx, dy, radius());
     };
     const steps = (dx: number, dy: number, fling: boolean) => {
       const step = Math.max(STEP_MIN, radius() * STEP_SHARE);

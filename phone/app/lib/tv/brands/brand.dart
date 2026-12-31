@@ -83,6 +83,24 @@ abstract final class Cap {
 
   /// The TV tells which app is in front ([BrandTv.state] `app`).
   static const String nowPlaying = 'nowPlaying';
+
+  /// Opening a link from the phone ([BrandTv.open]).
+  static const String open = 'open';
+
+  /// Searching on the TV for spoken words ([BrandTv.search]).
+  static const String search = 'search';
+
+  /// A list of the TV's inputs, HDMI and the rest ([BrandTv.inputs]), and changing to one ([BrandTv.input]).
+  static const String inputs = 'inputs';
+
+  /// The key that shows the TV's own list of inputs ([RemoteKey.source]), on a make that tells the phone none.
+  static const String source = 'source';
+
+  /// Showing someone's words on the TV ([BrandTv.message]).
+  static const String message = 'message';
+
+  /// The picture off while the sound goes on, for music ([BrandTv.screen]).
+  static const String screenOff = 'screenOff';
 }
 
 /// How a TV of a make is paired the first time.
@@ -114,11 +132,18 @@ abstract final class RemoteKey {
   static const String recents = 'recents';
   static const String settings = 'settings';
   static const String mute = 'mute';
+
+  /// The TV's own list of inputs.
+  static const String source = 'source';
   static const String volumeUp = 'volup';
   static const String volumeDown = 'voldown';
 
   /// Media: `media` op actions.
   static const String playPause = 'play_pause';
+
+  /// Only one of the two, for a spoken "pause": the toggle could start what was already still.
+  static const String play = 'play';
+  static const String pause = 'pause';
   static const String next = 'next';
   static const String previous = 'previous';
   static const String forward = 'forward';
@@ -126,8 +151,26 @@ abstract final class RemoteKey {
 
   /// Every word [BrandTv.key] may get.
   static const Set<String> all = {
-    up, down, left, right, ok, back, home, recents, settings, mute, volumeUp, volumeDown,
-    playPause, next, previous, forward, rewind,
+    up,
+    down,
+    left,
+    right,
+    ok,
+    back,
+    home,
+    recents,
+    settings,
+    mute,
+    source,
+    volumeUp,
+    volumeDown,
+    playPause,
+    play,
+    pause,
+    next,
+    previous,
+    forward,
+    rewind,
   };
 }
 
@@ -151,6 +194,31 @@ class TvApp {
   String toString() => 'TvApp($id, $label)';
 }
 
+/// One of the TV's inputs. [id] is the make's own ("HDMI_1", "tvinput.hdmi1"); [label] the name the TV shows for it, which
+/// people change ("PlayStation"); [port] the socket's plain name when the label is another one.
+class TvInput {
+  const TvInput(this.id, this.label, {this.port, this.connected});
+
+  final String id;
+  final String label;
+  final String? port;
+
+  /// Something is plugged in and on; null when the TV does not say.
+  final bool? connected;
+
+  Map<String, Object?> toJson() => {'id': id, 'label': label, 'port': port, 'connected': connected};
+
+  @override
+  bool operator ==(Object other) =>
+      other is TvInput && other.id == id && other.label == label && other.port == port && other.connected == connected;
+
+  @override
+  int get hashCode => Object.hash(id, label, port, connected);
+
+  @override
+  String toString() => 'TvInput($id, $label, $port, $connected)';
+}
+
 /// A TV the brand search found on the Wi-Fi (or a typed address it recognised).
 class BrandFound {
   const BrandFound({
@@ -160,6 +228,9 @@ class BrandFound {
     int? port,
     this.model,
     this.mac,
+    this.id,
+    this.software,
+    this.inches,
   }) : port = port ?? 0;
 
   final TvKind kind;
@@ -174,8 +245,19 @@ class BrandFound {
   /// The model, when the TV says it ("QA55Q60T", "OLED55C1PTB", "Roku Ultra").
   final String? model;
 
-  /// The TV's MAC address ("aa:bb:cc:dd:ee:ff"), for waking it with Wake-on-LAN, when the TV says it.
+  /// The TV's MAC address ("aa:bb:cc:dd:ee:ff"), when the TV says it: for waking it with Wake-on-LAN, and to know it again at
+  /// another address.
   final String? mac;
+
+  /// What the set calls itself on the network, the same wherever it is (LG's UPnP uuid, Roku's serial number), for a make
+  /// that does not say its MAC address.
+  final String? id;
+
+  /// The version of the TV's system, when it says it ("12.5.0").
+  final String? software;
+
+  /// The screen's diagonal, when the TV says it.
+  final int? inches;
 
   int get effectivePort => port == 0 ? kind.port : port;
 
@@ -187,10 +269,13 @@ class BrandFound {
       other.address == address &&
       other.port == port &&
       other.model == model &&
-      other.mac == mac;
+      other.mac == mac &&
+      other.id == id &&
+      other.software == software &&
+      other.inches == inches;
 
   @override
-  int get hashCode => Object.hash(kind, name, address, port, model, mac);
+  int get hashCode => Object.hash(kind, name, address, port, model, mac, id, software, inches);
 
   @override
   String toString() => 'BrandFound(${kind.wire}, $name, $address:$effectivePort, $model)';
@@ -294,6 +379,13 @@ abstract class BrandTv {
   /// The TV pushed news (volume, the app in front): read [state] again.
   void Function()? onChanged;
 
+  /// [PairingWay.allow]: the TV shows its prompt now, and [connect] waits for the person at the TV. A TV that is off, or slow
+  /// to answer a phone it knows, never comes to this.
+  void Function()? onPrompt;
+
+  /// The app is on the screen: only then an open connection is looked after (LG's and Samsung's pings).
+  set inFront(bool on) {}
+
   /// Opens the connection.
   ///
   /// - With a secret the TV still takes (or [PairingWay.none]): completes when commands can be sent.
@@ -323,11 +415,16 @@ abstract class BrandTv {
   /// Opens the app with this id.
   Future<void> launch(String id);
 
+  /// [Cap.open]: opens a web [link]: a YouTube video in YouTube, anything else where the make can show it (its browser,
+  /// or the app the link belongs to).
+  Future<Opened> open(Uri link);
+
   /// The app's picture: (media type, bytes), or null when the make has none.
   Future<(String, Uint8List)?> icon(String id);
 
   /// What the TV says now, as much as the make tells: `app` (label), `pkg` (id), `volume`, `max`, `muted`, `on`
-  /// (false when the TV is in standby but still answering). Keys the make cannot tell are left out.
+  /// (false when the TV is in standby but still answering), `screen` (false while only the picture is off). Keys the
+  /// make cannot tell are left out.
   Future<Map<String, Object?>> state();
 
   /// Sets the volume level (0..max). Without [Cap.volumeLevel]: [BrandError] (unsupported).
@@ -335,6 +432,25 @@ abstract class BrandTv {
 
   /// Turns the TV off (or to standby).
   Future<void> sleep();
+
+  /// [Cap.search]: YouTube's results, or with [youTube] false the TV's own search where it has one a phone can open.
+  Future<Opened> search(String words, {bool youTube = false}) async =>
+      throw const BrandError('This TV cannot search from a phone.', unsupported: true);
+
+  /// [Cap.message]: shows [text] over whatever is on, for a moment; [from] says who writes, or is empty.
+  Future<void> message(String text, {String from = ''}) async =>
+      throw const BrandError('This TV shows no messages from a phone.', unsupported: true);
+
+  /// [Cap.inputs]: the TV's inputs, in the TV's order.
+  Future<List<TvInput>> inputs() async =>
+      throw const BrandError('This TV does not list its inputs.', unsupported: true);
+
+  /// [Cap.inputs]: shows the input with this id.
+  Future<void> input(String id) async => throw const BrandError('This TV does not list its inputs.', unsupported: true);
+
+  /// [Cap.screenOff]: the picture off (the sound goes on) or back on.
+  Future<void> screen(bool on) async =>
+      throw const BrandError('This TV cannot switch off only its picture.', unsupported: true);
 
   /// [Cap.pointer]: moves the cursor ('m') or scrolls ('s') by (dx, dy) TV pixels. Fire and forget.
   void pointer(String kind, double dx, double dy) {}
@@ -344,6 +460,23 @@ abstract class BrandTv {
 
   /// Ends the connection for good.
   Future<void> close();
+}
+
+/// Where a link went.
+enum Opened {
+  /// The TV's YouTube app, playing it.
+  youTube('YouTube'),
+
+  /// YouTube, which on some sets waits on the video's page for one press of OK (Samsung).
+  youTubeWaits('YouTube', waits: true),
+
+  /// The TV's browser, or the app the link belongs to.
+  link('link');
+
+  const Opened(this.wire, {this.waits = false});
+
+  final String wire;
+  final bool waits;
 }
 
 /// A TV that takes an app from the phone (Fire TV, through its debugging connection): Orbit Live TV goes on it this way.

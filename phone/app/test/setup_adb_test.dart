@@ -1,12 +1,18 @@
 // The classic ADB client (lib/setup/adb.dart) driven against a fake device over an in-memory transport: no sockets,
 // no RSA (the crypto is faked), so the CNXN/AUTH handshake, the "waiting for Allow" moment, the failure reasons,
-// legacy shell output, line streaming with the exit code, and the sync push are all exercised here.
+// legacy shell output, line streaming with the exit code, and the sync push are all exercised here. At the end, the
+// app's own files on their way to the TV, over a real socket on 127.0.0.1.
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show FlutterError, listEquals;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orbit/setup/adb.dart';
+import 'package:orbit/setup/setup_host.dart';
+import 'package:orbit/tv/models.dart';
 
 /// A two-way byte pipe: what the client writes reaches [FakeAdbDevice], what the device sends reaches the client.
 class Pipe implements AdbTransport {
@@ -53,8 +59,15 @@ class FakeAdbCrypto implements AdbCrypto {
 
 /// The device half of the classic ADB protocol, enough to answer the client.
 class FakeAdbDevice {
-  FakeAdbDevice(this._pipe, {this.auth = 'none', Map<String, List<String>>? shell})
-    : _shell = shell ?? const {} {
+  FakeAdbDevice(
+    this._pipe, {
+    this.auth = 'none',
+    Map<String, List<String>>? shell,
+    this.unfinished = const {},
+    this.refusesFile,
+    this.goneAfter,
+    this.inOnePiece = false,
+  }) : _shell = shell ?? const {} {
     _pipe.toDevice = _onHostBytes;
   }
 
@@ -65,6 +78,24 @@ class FakeAdbDevice {
 
   /// Shell command -> the output chunks to send, each as its own WRTE (so line streaming across chunks is tested).
   final Map<String, List<String>> _shell;
+
+  /// The shell commands still at work once their output is out, until [finish].
+  final Set<String> unfinished;
+
+  /// Why a sync push is refused, said while the file is still on its way, as adbd does.
+  final String? refusesFile;
+
+  /// The plug is out: the device takes nothing and says nothing any more, and nobody closes the connection. In the middle of
+  /// a file with [goneAfter], once it has that many bytes.
+  bool gone = false;
+  final int? goneAfter;
+
+  /// What the device says to one message of the phone's arrives all at once, as when the phone was busy meanwhile.
+  final bool inOnePiece;
+  BytesBuilder? _piece;
+
+  /// Messages from the phone that belong to no stream.
+  int nudges = 0;
 
   /// What a sync push delivered.
   final BytesBuilder pushed = BytesBuilder(copy: false);
@@ -84,6 +115,14 @@ class FakeAdbDevice {
   static const int _clse = 0x45534c43;
 
   void _onHostBytes(Uint8List chunk) {
+    if (gone) return;
+    final piece = _piece = inOnePiece ? BytesBuilder() : null;
+    _answer(chunk);
+    _piece = null;
+    if (piece != null && piece.isNotEmpty) _pipe.fromDevice(piece.takeBytes());
+  }
+
+  void _answer(Uint8List chunk) {
     _buffer.add(chunk);
     final data = _buffer.takeBytes();
     var offset = 0;
@@ -101,13 +140,19 @@ class FakeAdbDevice {
     if (offset > 0) _buffer.add(Uint8List.sublistView(data, offset));
   }
 
-  void _send(int command, int arg0, int arg1, [Uint8List? payload]) =>
-      _pipe.fromDevice(AdbMessage(command, arg0, arg1, payload ?? Uint8List(0)).toBytes());
+  void _send(int command, int arg0, int arg1, [Uint8List? payload]) {
+    final bytes = AdbMessage(command, arg0, arg1, payload ?? Uint8List(0)).toBytes();
+    final piece = _piece;
+    piece == null ? _pipe.fromDevice(bytes) : piece.add(bytes);
+  }
 
   void _sendCnxn() =>
       _send(_cnxn, 0x01000000, 256 * 1024, Uint8List.fromList(utf8.encode('device::fake\u0000')));
 
   void _sendToken() => _send(_auth, 1, 0, Uint8List(20)..fillRange(0, 20, 0x11));
+
+  /// The person presses Allow, for 'hangAfterKey'.
+  void allow() => _sendCnxn();
 
   void _handle(int command, int arg0, int arg1, Uint8List payload) {
     switch (command) {
@@ -154,7 +199,7 @@ class FakeAdbDevice {
         if (_syncHostId == arg0) _onSync(payload);
       case _clse:
         // The host closed its stream; nothing more to do.
-        break;
+        if (arg1 == 0) nudges++;
     }
   }
 
@@ -163,6 +208,19 @@ class FakeAdbDevice {
     for (final chunk in chunks) {
       _send(_wrte, remote, hostLocal, Uint8List.fromList(utf8.encode(chunk)));
     }
+    if (unfinished.contains(cmd)) {
+      _working = (remote, hostLocal);
+    } else {
+      _send(_clse, remote, hostLocal);
+    }
+  }
+
+  (int, int)? _working;
+
+  /// The command in [unfinished] says [last] and ends.
+  void finish(String last) {
+    final (remote, hostLocal) = _working!;
+    _send(_wrte, remote, hostLocal, Uint8List.fromList(utf8.encode(last)));
     _send(_clse, remote, hostLocal);
   }
 
@@ -176,8 +234,19 @@ class FakeAdbDevice {
         final comma = target.lastIndexOf(',');
         pushPath = target.substring(0, comma);
         pushMode = int.tryParse(target.substring(comma + 1));
+        final why = refusesFile;
+        if (why != null) {
+          final fail = BytesBuilder()
+            ..add(ascii.encode('FAIL'))
+            ..add(Uint8List(4)..buffer.asByteData().setUint32(0, why.length, Endian.little))
+            ..add(ascii.encode(why));
+          _send(_wrte, _syncRemote!, _syncHostId!, fail.toBytes());
+        }
       case 'DATA':
         pushed.add(payload.sublist(8, 8 + len));
+        gone = pushed.length >= (goneAfter ?? pushed.length + 1);
+      case 'DONE' when refusesFile != null:
+        _send(_clse, _syncRemote!, _syncHostId!);
       case 'DONE':
         final okay = BytesBuilder()
           ..add(ascii.encode('OKAY'))
@@ -186,6 +255,25 @@ class FakeAdbDevice {
     }
   }
 }
+
+/// The app's assets, from memory.
+class _Assets extends CachingAssetBundle {
+  _Assets(this.files);
+
+  final Map<String, List<int>> files;
+
+  @override
+  Future<ByteData> load(String key) async {
+    final bytes = files[key];
+    if (bytes == null) throw FlutterError('no asset $key');
+    return ByteData.sublistView(Uint8List.fromList(bytes));
+  }
+}
+
+/// The connection went, in the words the page knows (phone/ui/src/setup/flow.ts).
+final Matcher lost = isA<AdbFailure>()
+    .having((e) => e.reason, 'reason', 'unreachable')
+    .having((e) => e.message, 'message', 'The connection to the TV closed.');
 
 void main() {
   group('AdbConnection handshake', () {
@@ -268,6 +356,21 @@ void main() {
       await connection.close();
     });
 
+    test('an answer that comes in one piece with its end is not lost, however many parts it has', () async {
+      final parts = [for (var i = 0; i < 20; i++) 'package:app$i\n'];
+      final connection = await connected(
+        (p) => FakeAdbDevice(p, inOnePiece: true, shell: {
+          'pm list packages': parts,
+          'sh x; echo @orbit-exit \$?': [...parts, '@orbit-exit 3\n'],
+        }),
+      );
+      expect(await connection.shell('pm list packages', timeout: const Duration(seconds: 5)), parts.join());
+      final lines = <String>[];
+      expect(await connection.run('sh x', lines.add), 3);
+      expect(lines, hasLength(20));
+      await connection.close();
+    });
+
     test('run streams each line and parses the exit code, without emitting the @orbit-exit sentinel', () async {
       final connection = await connected(
         (p) => FakeAdbDevice(p, shell: {
@@ -336,6 +439,252 @@ void main() {
       expect(device.pushMode, 0x1a4, reason: '0644 octal');
       expect(device.pushed.toBytes(), bytes);
       await connection.close();
+    });
+
+    // "The connection went" and "the script stopped" are two things: the page offers another way out of each.
+    const script = 'sh orbit-setup.sh; echo @orbit-exit \$?';
+
+    test('a connection that drops during a script is no exit code', () async {
+      final pipe = Pipe();
+      FakeAdbDevice(pipe, shell: {
+        script: ['@orbit step home ok\n'],
+      }, unfinished: {script});
+      final connection = await AdbConnection.open(pipe, FakeAdbCrypto());
+      final lines = <String>[];
+      final run = connection.run('sh orbit-setup.sh', lines.add);
+      final ended = expectLater(run, throwsA(lost));
+      await pumpEventQueue();
+      expect(lines, ['@orbit step home ok']);
+      pipe.deviceClosed();
+      await ended;
+      await expectLater(connection.shell('echo'), throwsA(lost), reason: 'nothing works on it any more');
+    });
+
+    test('a script that is stopped on the TV has no exit line either, but the connection is there', () async {
+      final connection = await connected(
+        (p) => FakeAdbDevice(p, shell: {
+          script: ['@orbit step home start\nKilled\n'],
+        }),
+      );
+      expect(await connection.run('sh orbit-setup.sh', (_) {}), -1);
+      await connection.close();
+    });
+
+    test('a connection that drops in the middle of an answer gives no half answer', () async {
+      final pipe = Pipe();
+      FakeAdbDevice(pipe, shell: {
+        'pm list packages': ['package:one\npack'],
+      }, unfinished: {'pm list packages'});
+      final connection = await AdbConnection.open(pipe, FakeAdbCrypto());
+      final ended = expectLater(connection.shell('pm list packages'), throwsA(lost));
+      await pumpEventQueue();
+      pipe.deviceClosed();
+      await ended;
+    });
+
+    test('a connection that drops in the middle of a file ends the push', () async {
+      final pipe = Pipe();
+      final device = FakeAdbDevice(pipe, goneAfter: 100000);
+      final connection = await AdbConnection.open(pipe, FakeAdbCrypto());
+      final ended = expectLater(
+        connection.push(Uint8List(300000), '/data/local/tmp/orbit/orbit-home.apk'),
+        throwsA(lost),
+      );
+      await pumpEventQueue();
+      expect(device.pushed.length, 2 * 64 * 1024);
+      pipe.deviceClosed();
+      await ended.timeout(const Duration(seconds: 5));
+    });
+
+    test('a file the TV does not take: its own reason, though it came before the file was all sent', () async {
+      final connection = await connected((p) => FakeAdbDevice(p, refusesFile: 'No space left on device'));
+      await expectLater(
+        connection.push(Uint8List(200000), '/data/local/tmp/orbit/orbit-home.apk'),
+        throwsA(
+          isA<AdbFailure>()
+              .having((e) => e.reason, 'reason', 'refused')
+              .having((e) => e.message, 'message', 'The TV would not take the file: No space left on device'),
+        ),
+      );
+      await connection.close();
+    });
+
+    test('a TV that says nothing at all any more is gone, though nobody closed the connection', () async {
+      final pipe = Pipe();
+      final device = FakeAdbDevice(pipe);
+      final connection = await AdbConnection.open(pipe, FakeAdbCrypto());
+      device.gone = true;
+      await expectLater(connection.shell('echo orbit', timeout: const Duration(milliseconds: 100)), throwsA(lost));
+      await expectLater(connection.shell('echo orbit'), throwsA(lost), reason: 'known now, at once');
+    });
+  });
+
+  group('PlatformSetupHost sends the bundled files', () {
+    late ServerSocket tv;
+    late FakeAdbDevice device;
+
+    setUp(() async {
+      tv = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      tv.listen((socket) {
+        final pipe = Pipe();
+        device = FakeAdbDevice(pipe);
+        pipe.incoming.listen(socket.add, onDone: socket.destroy);
+        socket.listen((bytes) => pipe.toDevice!(bytes), onError: (Object _) {}, onDone: socket.destroy);
+      });
+    });
+    tearDown(() => tv.close());
+
+    Future<PlatformSetupHost> connected(Map<String, List<int>> files) async {
+      final host = PlatformSetupHost(crypto: FakeAdbCrypto(), assets: _Assets(files));
+      await host.connect('127.0.0.1', tv.port);
+      return host;
+    }
+
+    test('a script is gzipped in the app and plain on the TV', () async {
+      final script = File('../../setup/tv/orbit-setup.sh').readAsBytesSync();
+      final host = await connected({'assets/setup/orbit-setup.sh.gzip': gzip.encode(script)});
+      final reply = await host.pushAsset('orbit-setup.sh', '/data/local/tmp/orbit/orbit-setup.sh');
+      expect(reply, {'bytes': script.length});
+      expect(device.pushPath, '/data/local/tmp/orbit/orbit-setup.sh');
+      expect(
+        listEquals(device.pushed.toBytes(), script),
+        isTrue,
+        reason: 'the TV has the script itself, byte for byte',
+      );
+      await host.close();
+    });
+
+    test('an app goes as it is', () async {
+      final apk = List<int>.generate(70000, (i) => (i * 7) & 0xff);
+      final host = await connected({'assets/setup/orbit-home.apk': apk});
+      expect(await host.pushAsset('orbit-home.apk', '/data/local/tmp/orbit/orbit-home.apk'), {'bytes': apk.length});
+      expect(listEquals(device.pushed.toBytes(), apk), isTrue);
+      await host.close();
+    });
+
+    test('a script that is missing or damaged is an error, and the TV gets nothing', () async {
+      final host = await connected({'assets/setup/orbit-undo.sh.gzip': utf8.encode('#!/system/bin/sh')});
+      for (final name in ['orbit-setup.sh', 'orbit-undo.sh']) {
+        await expectLater(
+          host.pushAsset(name, '/data/local/tmp/orbit/$name'),
+          throwsA(isA<OpError>().having((e) => e.status, 'status', 500)),
+        );
+      }
+      expect(device.pushPath, isNull);
+      await host.close();
+    });
+  });
+
+  group('PlatformSetupHost and a TV that goes away', () {
+    /// A TV on 127.0.0.1 that answers [shell] as told; its devices, the first one Orbit's own connection.
+    Future<(ServerSocket, List<FakeAdbDevice>)> serve({
+      String auth = 'none',
+      Map<String, List<String>> shell = const {},
+      Set<String> unfinished = const {},
+    }) async {
+      final devices = <FakeAdbDevice>[];
+      final tv = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      tv.listen((socket) {
+        final pipe = Pipe();
+        devices.add(FakeAdbDevice(pipe, auth: auth, shell: shell, unfinished: unfinished));
+        pipe.incoming.listen(socket.add, onDone: socket.destroy);
+        socket.listen((bytes) => pipe.toDevice!(bytes), onError: (Object _) {}, onDone: socket.destroy);
+      });
+      addTearDown(tv.close);
+      return (tv, devices);
+    }
+
+    Matcher setupError(String reason, String message) =>
+        isA<SetupError>().having((e) => e.reason, 'reason', reason).having((e) => e.message, 'message', message);
+
+    const script = 'sh orbit-setup.sh install; echo @orbit-exit \$?';
+
+    test('a script without a word from a TV that is gone: the port is tried, and the run ends as a lost connection', () async {
+      final (tv, _) = await serve(shell: {
+        script: ['@orbit step home start\n'],
+      }, unfinished: {script});
+      final host = PlatformSetupHost(crypto: FakeAdbCrypto(), quiet: const Duration(milliseconds: 100));
+      await host.connect('127.0.0.1', tv.port);
+      final lines = <String>[];
+      host.onLine = lines.add;
+      final ended = expectLater(
+        host.run('sh orbit-setup.sh install'),
+        throwsA(setupError('unreachable', 'The connection to the TV closed.')),
+      );
+      // The plug is out: nothing answers there any more, and nobody closed the connection.
+      await tv.close();
+      await ended.timeout(const Duration(seconds: 10));
+      expect(lines, ['@orbit step home start']);
+      await expectLater(
+        host.shell('echo orbit', const Duration(seconds: 1)),
+        throwsA(setupError('unreachable', 'The connection to the TV closed.')),
+      );
+      await host.close();
+    });
+
+    test('a script that is only slow is never cut off, however often it is quiet', () async {
+      final (tv, devices) = await serve(shell: {
+        script: ['@orbit step home start\n'],
+      }, unfinished: {script});
+      final host = PlatformSetupHost(crypto: FakeAdbCrypto(), quiet: const Duration(milliseconds: 60));
+      await host.connect('127.0.0.1', tv.port);
+      final run = host.run('sh orbit-setup.sh install');
+      // Asked again and again whether it is there, and it is.
+      while (devices.first.nudges < 3) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      devices.first.finish('@orbit done ok\n@orbit-exit 0\n');
+      expect(await run, {'exit': 0});
+      final asked = devices.length;
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(devices, hasLength(asked), reason: 'nobody asks once the script is done');
+      await host.close();
+    });
+
+    test('a TV left for another one never becomes the one setup works on, whenever it says yes', () async {
+      const model = 'getprop ro.product.model';
+      final (first, firsts) = await serve(auth: 'hangAfterKey', shell: {
+        model: ['First'],
+      });
+      final (second, _) = await serve(shell: {
+        model: ['Second'],
+      });
+      final host = PlatformSetupHost(crypto: FakeAdbCrypto());
+      var waiting = 0;
+      host.onAuthWaiting = () => waiting++;
+      final left = expectLater(host.connect('127.0.0.1', first.port), throwsA(isA<SetupError>()));
+      while (waiting == 0) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      await host.connect('127.0.0.1', second.port);
+      // "Allow" on the first TV after all, while the person is busy with the second.
+      firsts.single.allow();
+      await left.timeout(const Duration(seconds: 5));
+      expect(await host.shell(model, const Duration(seconds: 5)), {'out': 'Second'});
+
+      // Two at once, the first of which would have said yes straight away.
+      final (third, _) = await serve(shell: {
+        model: ['Third'],
+      });
+      final hasty = expectLater(host.connect('127.0.0.1', third.port), throwsA(isA<SetupError>()));
+      await host.connect('127.0.0.1', second.port);
+      await hasty;
+      expect(await host.shell(model, const Duration(seconds: 5)), {'out': 'Second'});
+      await host.close();
+    });
+
+    test('closing setup ends a question that is still open', () async {
+      final (tv, _) = await serve(auth: 'hangAfterKey');
+      final host = PlatformSetupHost(crypto: FakeAdbCrypto());
+      var waiting = 0;
+      host.onAuthWaiting = () => waiting++;
+      final ended = expectLater(host.connect('127.0.0.1', tv.port), throwsA(isA<SetupError>()));
+      while (waiting == 0) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      await host.close();
+      await ended.timeout(const Duration(seconds: 5));
+      await expectLater(host.shell('echo', const Duration(seconds: 1)), throwsA(isA<OpError>()));
     });
   });
 }

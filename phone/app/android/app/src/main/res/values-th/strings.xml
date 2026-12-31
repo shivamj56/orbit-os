@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="quick_widget">ปรับเสียง ปิดเสียง เล่น และพักเครื่อง โดยไม่ต้องเปิด Orbit</string>
+    <string name="quick_open">เปิดรีโมต</string>
+    <string name="quick_choose">เลือกทีวีของคุณใน Orbit</string>
+    <string name="quick_no_tv">เปิด Orbit เพื่อจับคู่กับทีวีอีกครั้ง</string>
+    <string name="quick_away">ทีวีไม่ตอบสนอง</string>
+    <string name="quick_cannot">ทีวีเครื่องนี้ทำแบบนั้นไม่ได้</string>
+    <string name="volume_down">ลดเสียง</string>
+    <string name="mute">ปิดเสียง</string>
+    <string name="volume_up">เพิ่มเสียง</string>
+    <string name="play">เล่นหรือหยุดชั่วคราว</string>
+    <string name="sleep">พักเครื่อง</string>
+</resources>

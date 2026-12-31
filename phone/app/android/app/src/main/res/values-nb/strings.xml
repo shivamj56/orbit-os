@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="quick_widget">Volum, lyd av, avspilling og hvilemodus uten å åpne Orbit</string>
+    <string name="quick_open">Åpne fjernkontrollen</string>
+    <string name="quick_choose">Velg tv-en din i Orbit</string>
+    <string name="quick_no_tv">Åpne Orbit for å pare tv-en på nytt</string>
+    <string name="quick_away">Tv-en svarer ikke</string>
+    <string name="quick_cannot">Det kan ikke denne tv-en</string>
+    <string name="volume_down">Volum ned</string>
+    <string name="mute">Slå av lyden</string>
+    <string name="volume_up">Volum opp</string>
+    <string name="play">Spill av eller pause</string>
+    <string name="sleep">Hvilemodus</string>
+</resources>

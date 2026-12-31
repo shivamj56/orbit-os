@@ -1,9 +1,15 @@
 // A pretend TV for a plain browser (the demo page): it answers every op in phone/SPEC.md the way the real door does,
 // and tells the demo's TV picture what happened through window events ("orbit-mock").
-import type { Account, AppEntry, DriveBackup, Message, Status, TvKind, TvRef, TvState } from "./bridge";
+//
+// In the address bar: ?self is a TV that was set up on the TV itself, without developer mode; ?link is one that can be used
+// from anywhere, as only a TV whose theme names Orbit's cloud project can (without it the demo offers no link); ?mock-ios
+// makes the browser's pretend phone an iPhone (no volume buttons for Orbit, Sign in with Apple first); ?fresh and
+// ?mock-fail=… are mock-setup.ts's.
+import type { Account, AppEntry, DriveBackup, HomeLayout, KidsChange, KidsTime, Message, Phone, SignInWay, Status, TvKind, TvRef, TvState } from "./bridge";
 import { MockScreen } from "./mock-screen";
 import { createSetupMock } from "./mock-setup";
 import { mark } from "./i18n";
+import { TV_BUILD } from "./setup/build";
 
 export type MockEvent =
   | { type: "focus"; index: number }
@@ -41,7 +47,9 @@ const CONTROL_SAYS: Record<string, string> = {
 /** The pretend TV's Settings list (its rows move with up and down, as on the TV). */
 export const MOCK_SETTINGS = [mark("Network & Internet"), mark("Accounts & Sign In"), mark("Apps"), mark("Display & Sound"), mark("Remotes & Accessories"), mark("System")];
 
-export const MOCK_APPS: (AppEntry & { tint: [string, string] })[] = [
+type MockApp = AppEntry & { tint: [string, string] };
+
+const ALL_APPS: MockApp[] = [
   // Neutral names only: the demo is what store reviewers and screenshots see, so no other company's apps are on it.
   { pkg: "demo.orbit.livetv", label: mark("Live TV"), tint: ["#b86bff", "#2a0b52"] },
   { pkg: "demo.orbit.movies", label: mark("Movies"), tint: ["#ff5a4e", "#5a0f12"] },
@@ -56,6 +64,18 @@ export const MOCK_APPS: (AppEntry & { tint: [string, string] })[] = [
   { pkg: "demo.orbit.share", label: mark("Screen share"), tint: ["#74d1ff", "#0b2638"] },
   { pkg: "demo.orbit.podcasts", label: mark("Podcasts"), tint: ["#ff8800", "#3d1d00"] },
 ];
+
+const LIVE_TV = "demo.orbit.livetv";
+/** On from the start; off in an app that does not carry Orbit Live TV (the iPhone's), whose demo promises none either. */
+let withLiveTv = true;
+
+/** The pretend TV's apps, as it has them now. */
+export const mockApps = (): MockApp[] => (withLiveTv ? ALL_APPS : ALL_APPS.filter((a) => a.pkg !== LIVE_TV));
+
+/** Whether the app that shows the pretend TV brings Orbit Live TV: the `phone` op's `liveTv`, once it is known. */
+export function mockLiveTv(on: boolean) {
+  withLiveTv = on;
+}
 
 const TOKEN_KEY = "orbit-mock-token";
 /** The pretend Google Drive's hidden Orbit folder: the backups made in the demo. */
@@ -88,11 +108,11 @@ const ORBIT_TV = { name: "Family room", address: "192.168.1.20", port: 8090, udp
  * "Every TV"), to see the remote as such a TV shows it. Never set inside the app.
  */
 const PREVIEW_CAPS: Record<string, string[]> = {
-  samsung: ["apps", "keys", "launch", "media", "mute", "power", "settings", "type", "volume"],
-  lg: ["apps", "keys", "launch", "media", "mute", "nowPlaying", "pointer", "power", "settings", "type", "volume", "volumeLevel"],
-  roku: ["apps", "keys", "launch", "media", "nowPlaying", "settings", "type"],
-  androidtv: ["apps", "keys", "launch", "media", "mute", "nowPlaying", "power", "recents", "settings", "volume"],
-  firetv: ["apps", "keys", "launch", "media", "mute", "nowPlaying", "power", "settings", "type", "volume"],
+  samsung: ["apps", "keys", "launch", "media", "mute", "open", "power", "settings", "source", "type", "volume"],
+  lg: ["apps", "inputs", "keys", "launch", "media", "message", "mute", "nowPlaying", "open", "pointer", "power", "screenOff", "settings", "type", "volume", "volumeLevel"],
+  roku: ["apps", "keys", "launch", "media", "nowPlaying", "open", "settings", "type"],
+  androidtv: ["apps", "keys", "launch", "media", "mute", "nowPlaying", "open", "power", "recents", "settings", "source", "volume"],
+  firetv: ["apps", "keys", "launch", "media", "mute", "nowPlaying", "open", "power", "settings", "type", "volume"],
 };
 const PREVIEW_MAKE = (() => {
   try {
@@ -102,9 +122,38 @@ const PREVIEW_MAKE = (() => {
     return null;
   }
 })();
+const inAddress = (name: string) => {
+  try {
+    return new URLSearchParams(location.search).get(name);
+  } catch {
+    return null;
+  }
+};
+const SHARED = inAddress("share");
+const HEARD = inAddress("hear");
+/** These makes ask on the TV's own screen instead of showing a code (phone/SPEC.md, "Every TV"). */
+const PREVIEW_ASKS = PREVIEW_MAKE === "samsung" || PREVIEW_MAKE === "lg" || PREVIEW_MAKE === "firetv";
 const TV: TvRef = PREVIEW_MAKE
   ? { ...ORBIT_TV, port: 8002, udp: null, kind: PREVIEW_MAKE, model: "Preview", caps: PREVIEW_CAPS[PREVIEW_MAKE] }
   : ORBIT_TV;
+
+/** The browser's pretend phone (the `phone` op): a page in a browser, or with ?mock-ios an iPhone. */
+const WEB_PHONE: Phone = { platform: "web", volumeKeys: true, signIn: ["google"], quick: ["tile", "widget"], voice: "system", liveTv: true };
+const IOS_PHONE: Phone = { platform: "ios", volumeKeys: false, signIn: ["apple", "google"], quick: [], voice: "page", liveTv: false };
+
+/** The pretend accounts: Google's, and Apple's with a private relay address, as Hide My Email gives. */
+const PRETEND_EMAIL: Record<SignInWay, string> = { google: "you@gmail.com", apple: "asha.k@privaterelay.appleid.com" };
+/** The Google account whose Drive keeps the backups: an Apple account's backups go to one the person picks. */
+const PRETEND_DRIVE = "you@gmail.com";
+const signedOut = (): Account => ({
+  signedIn: false,
+  email: null,
+  tvLinked: false,
+  tvOnline: false,
+  tvName: null,
+  provider: null,
+  available: true,
+});
 
 export function emitMock(e: MockEvent) {
   window.dispatchEvent(new CustomEvent<MockEvent>("orbit-mock", { detail: e }));
@@ -135,9 +184,16 @@ function banner(label: string, tint: [string, string]): string {
 
 export function createMock(deliver: (m: Message) => void): (text: string) => void {
   let token: string | null = null;
+  let iPhone = false;
+  let selfMade = false;
+  let canLink = false;
   try {
+    const params = new URLSearchParams(location.search);
+    iPhone = params.has("mock-ios");
+    selfMade = params.has("self");
+    canLink = params.has("link");
     // ?fresh is a TV that has never seen Orbit (mock-setup.ts): no phone is paired with it yet.
-    if (new URLSearchParams(location.search).has("fresh")) localStorage.removeItem(TOKEN_KEY);
+    if (params.has("fresh")) localStorage.removeItem(TOKEN_KEY);
     token = localStorage.getItem(TOKEN_KEY);
   } catch {
     token = null;
@@ -164,6 +220,10 @@ export function createMock(deliver: (m: Message) => void): (text: string) => voi
     muted: false,
     udp: 8091,
     pointer: true,
+    build: TV_BUILD,
+    can: ["message", "timer", "inputs", "care", "look", "kids", "cricket", ...(selfMade ? ["self"] : []), ...(canLink ? ["link"] : [])],
+    ...(selfMade ? { self: "orbit" as const, store: true } : {}),
+    sleepIn: 0,
     ...(PREVIEW_MAKE
       ? {
           app: "Netflix",
@@ -177,14 +237,17 @@ export function createMock(deliver: (m: Message) => void): (text: string) => voi
           volumeKnown: PREVIEW_MAKE === "lg",
           pointer: PREVIEW_MAKE === "lg",
           udp: null,
+          build: undefined,
+          can: undefined,
+          sleepIn: undefined,
         }
       : {}),
   };
   let ticking = 0;
-  let account: Account = { signedIn: false, email: null, tvLinked: false, tvOnline: false, tvName: null };
+  let account: Account = signedOut();
   let linkCode: string | null = null;
   // Help mode: the TV's screen as pictures, about twice a second, and only when it changed (at least every 5 s).
-  const screen = new MockScreen(MOCK_APPS, MOCK_SETTINGS);
+  const screen = new MockScreen(mockApps, MOCK_SETTINGS);
   let helpTimer = 0;
   let screenSeq = 0;
   let lastPicture = "";
@@ -223,15 +286,17 @@ export function createMock(deliver: (m: Message) => void): (text: string) => voi
   const reply = (id: number, data: unknown) => id && later(40 + Math.random() * 50, () => deliver({ id, ok: true, data }));
   const fail = (id: number, error: string, status?: number) => id && later(60, () => deliver({ id, ok: false, error, status }));
   const refuse = (id: number, error: string, reason: string) => id && later(80, () => deliver({ id, ok: false, error, reason }));
-  const noAccount = (id: number) => refuse(id, "Sign in with Google first. Orbit keeps the backups in that account's own Google Drive.", "noAccount");
+  const noAccount = (id: number) => refuse(id, "Sign in first. Orbit keeps the backups in Google Drive, for the account it is signed in with.", "noAccount");
   const setStatus = (s: Partial<Status>) => {
     status = { ...status, ...s };
     event("status", status);
   };
-  const pushState = () => event("tvstate", { ...state });
+  /** The state as the TV says it. What is on at the start plays in Music where there is no Orbit Live TV. */
+  const stateNow = (): TvState => (withLiveTv || state.player !== "Orbit Live TV" ? { ...state } : { ...state, player: "Music", artist: "" });
+  const pushState = () => event("tvstate", stateNow());
 
   const connected = () => {
-    setStatus({ state: "connected", tv: TV, error: null });
+    setStatus({ state: "connected", tv: TV, error: null, pairing: null });
     pushState();
     window.clearInterval(ticking);
     ticking = window.setInterval(() => {
@@ -248,6 +313,32 @@ export function createMock(deliver: (m: Message) => void): (text: string) => voi
       if (state.playing) state.position = Math.min(state.duration, state.position + 2000);
       pushState();
     }, 2000);
+  };
+
+  /** What the pretend TV has open behind (TV care), and the memory each of them holds. */
+  let openApps = [
+    { pkg: "demo.orbit.movies", mb: 168 },
+    { pkg: "demo.orbit.music", mb: 92 },
+    { pkg: "demo.orbit.games", mb: 143 },
+  ];
+  let clearing = false;
+
+  /** The pretend TV's Home, as "Make Home yours" left it, and a picture on its way to it. */
+  const look = { layout: "orbit" as HomeLayout, there: false, on: false, dim: 40, thumb: "", name: "" };
+  let pieces: string[] = [];
+
+  /** The pretend TV's Kids' time: it counts nothing down, but every button does what it says. */
+  let cricketTeams: string[] = [];
+  let kidsPin = "";
+  const kids: KidsTime = { pin: false, active: false, left: null, over: null, session: null, given: 0, free: false, daily: { on: false, minutes: 120, used: 45 }, night: { on: false, from: "21:00", to: "07:00" }, apps: [], forgetAt: null };
+  const keepKids = () => {
+    const daily = kids.daily.on ? Math.max(0, kids.daily.minutes - kids.daily.used) : null;
+    const least = [kids.session, daily].filter((n): n is number => n !== null);
+    kids.active = kids.daily.on || kids.night.on || kids.session !== null || kids.apps.length > 0;
+    kids.left = kids.free || !least.length ? null : Math.min(...least) + kids.given;
+    kids.over = kids.left === 0 ? (kids.session === 0 ? "session" : "daily") : null;
+    state.kids = kids.active ? { left: kids.left, over: kids.over } : undefined;
+    pushState();
   };
 
   const find = () => {
@@ -314,14 +405,15 @@ export function createMock(deliver: (m: Message) => void): (text: string) => voi
     },
   });
 
-  // An app comes to the front: only Live TV has something on, paused, as a person's TV would.
+  // An app comes to the front: only Live TV has something on (Music, where there is no Live TV), paused, as a person's
+  // TV would.
   const open = (i: number) => {
-    const app = MOCK_APPS[i];
+    const app = mockApps()[i];
     const live = app.label === "Live TV";
     state.app = app.label;
     state.pkg = app.pkg;
     state.player = live ? "Orbit Live TV" : app.label;
-    state.title = live ? "Evening Raga" : "";
+    state.title = live || (!withLiveTv && app.label === "Music") ? "Evening Raga" : "";
     state.artist = live ? "Orbit Live TV" : "";
     state.playing = false;
     show({ type: "open", label: app.label });
@@ -378,7 +470,7 @@ export function createMock(deliver: (m: Message) => void): (text: string) => voi
 
   const keys: Record<string, () => void> = {
     left: () => !inSettings() && show({ type: "focus", index: (focus = Math.max(0, focus - 1)) }),
-    right: () => !inSettings() && show({ type: "focus", index: (focus = Math.min(MOCK_APPS.length - 1, focus + 1)) }),
+    right: () => !inSettings() && show({ type: "focus", index: (focus = Math.min(mockApps().length - 1, focus + 1)) }),
     up: () => (inSettings() ? menuTo(screen.menu - 1) : show({ type: "focus", index: focus })),
     down: () => (inSettings() ? menuTo(screen.menu + 1) : show({ type: "focus", index: focus })),
     ok: () => (inSettings() ? openRow() : open(focus)),
@@ -412,6 +504,11 @@ export function createMock(deliver: (m: Message) => void): (text: string) => voi
       case "hello":
         reply(id, status);
         find();
+        // ?share=<text>: as if another app had shared it to Orbit.
+        if (SHARED) {
+          const url = /https?:\/\/\S+/.exec(SHARED)?.[0] ?? null;
+          later(1800, () => event("shared", { text: SHARED, title: null, url, video: !!url && /youtu/.test(url) }));
+        }
         return;
       case "status":
         return reply(id, status);
@@ -421,7 +518,13 @@ export function createMock(deliver: (m: Message) => void): (text: string) => voi
       case "connect":
       case "manualAddress":
         if (token) connected();
-        else setStatus({ state: "needsPairing", tv: TV, error: null });
+        else if (PREVIEW_ASKS) {
+          setStatus({ state: "pairing", tv: TV, error: null, pairing: { how: "allow" } });
+          // Someone at the TV accepts after a moment.
+          later(4000, () => {
+            if (status.state === "pairing") connected();
+          });
+        } else setStatus({ state: "needsPairing", tv: TV, error: null });
         return reply(id, status);
       case "askCode":
         code = String(Math.floor(100000 + Math.random() * 900000));
@@ -461,11 +564,11 @@ export function createMock(deliver: (m: Message) => void): (text: string) => voi
         find();
         return reply(id, status);
       case "state":
-        return reply(id, { ...state });
+        return reply(id, stateNow());
       case "apps":
-        return reply(id, MOCK_APPS.map(({ pkg, label }) => ({ pkg, label })));
+        return reply(id, mockApps().map(({ pkg, label }) => ({ pkg, label })));
       case "icon": {
-        const app = MOCK_APPS.find((a) => a.pkg === args.pkg);
+        const app = mockApps().find((a) => a.pkg === args.pkg);
         if (!app) return fail(id, "That app has no picture.", 404);
         if (!icons.has(app.pkg)) icons.set(app.pkg, banner(app.label, app.tint));
         return reply(id, { src: icons.get(app.pkg) });
@@ -493,9 +596,11 @@ export function createMock(deliver: (m: Message) => void): (text: string) => voi
         return reply(id, { ok: true, entered: !!args.submit });
       case "open":
         show({ type: "open", label: "Browser" });
-        return reply(id, { ok: true, opened: "Browser" });
+        // A moment on the way, as a real TV takes to open its app.
+        later(900, () => deliver({ id, ok: true, data: { ok: true, opened: "Browser", ...(PREVIEW_MAKE === "samsung" ? { waits: true } : {}) } }));
+        return;
       case "launch": {
-        const i = MOCK_APPS.findIndex((a) => a.pkg === args.pkg);
+        const i = mockApps().findIndex((a) => a.pkg === args.pkg);
         if (i >= 0) {
           focus = i;
           show({ type: "focus", index: i });
@@ -505,6 +610,19 @@ export function createMock(deliver: (m: Message) => void): (text: string) => voi
       }
       case "sleep":
         show({ type: "sleep" });
+        return reply(id, {});
+      case "inputs":
+        return reply(id, [
+          { id: "HDMI_1", label: "Set-top box", port: "HDMI 1", connected: true },
+          { id: "HDMI_2", label: "HDMI 2", port: null, connected: false },
+          { id: "HDMI_3", label: "PlayStation", port: "HDMI 3", connected: true },
+          { id: "AV_1", label: "AV 1", port: null, connected: false },
+        ]);
+      case "input":
+        return reply(id, {});
+      case "screen":
+        state.screen = args.on === true;
+        pushState();
         return reply(id, {});
       case "pointer":
         if (args.type === "move") {
@@ -531,19 +649,149 @@ export function createMock(deliver: (m: Message) => void): (text: string) => voi
         clickAt(x, y);
         return reply(id, { ok: true });
       }
+      case "phone":
+        return reply(id, iPhone ? IOS_PHONE : WEB_PHONE);
+      case "listen": {
+        // ?hear=<words> is what the pretend phone hears; the words come one by one, as a recogniser gives them.
+        const words = (HEARD ?? "volume up").split(" ");
+        words.forEach((_, i) => later(500 + i * 260, () => event("hearing", { words: words.slice(0, i + 1).join(" "), level: 0.3 + Math.random() * 0.7 })));
+        later(900 + words.length * 260, () => deliver({ id, ok: true, data: { texts: [words.join(" ")] } }));
+        return;
+      }
+      case "stopListening":
+        return;
+      case "message":
+        show({ type: "overlay", text: [args.from, args.text].filter(Boolean).join(": ") });
+        return reply(id, { ok: true, shown: "now" });
+      case "cricket": {
+        if (Array.isArray(args.teams)) cricketTeams = args.teams;
+        const mine = (...names: string[]) => names.some((n) => cricketTeams.some((team) => team.toLowerCase() === n.toLowerCase()));
+        const match = (one: [string, string, boolean], other: [string, string, boolean], won: string | null = null) => ({
+          sides: [one, other].map(([name, score, batting]) => ({ name, score, batting })),
+          live: !won && !!one[1],
+          won,
+          mine: mine(one[0], other[0]),
+        });
+        return reply(id, {
+          ok: true,
+          teams: cricketTeams,
+          source: "ESPNcricinfo",
+          matches: [
+            match(["India", "186/4", true], ["Australia", "241/8", false]),
+            match(["Sri Lanka", "204", false], ["Nepal", "207/6", true], "Nepal"),
+            match(["England Women", "", false], ["India Women", "", false]),
+          ],
+        });
+      }
+      case "self":
+        if (args.home === "orbit" || args.home === "tv") {
+          state.self = args.home;
+          show({ type: args.home === "tv" ? "open" : "home", label: "TV" } as MockEvent);
+          pushState();
+        }
+        return reply(id, { home: state.self ?? "orbit", ask: !!(args.leave || args.update) });
+      case "kids": {
+        const { pin, forget, ...what } = args as KidsChange;
+        if (Object.keys(what).length && kids.pin && pin !== kidsPin) return fail(id, "That is not the PIN.", 403);
+        if (pin && pin !== kidsPin) return fail(id, "That is not the PIN.", 403);
+        if (what.newPin) kidsPin = what.newPin;
+        if (forget) kids.forgetAt = Date.now() + 24 * 3600_000;
+        if (what.off) {
+          kidsPin = "";
+          Object.assign(kids, { session: null, given: 0, free: false, apps: [], forgetAt: null });
+          kids.daily.on = kids.night.on = false;
+        }
+        kids.pin = !!kidsPin;
+        Object.assign(kids.daily, what.daily);
+        Object.assign(kids.night, what.night);
+        if (what.apps) kids.apps = what.apps;
+        if (what.start) Object.assign(kids, { session: what.start, given: 0, free: false });
+        if (what.more) kids.given += what.more;
+        if (what.end) kids.session = null;
+        if (what.free) Object.assign(kids, { free: true, session: null, given: 0 });
+        if (what.stop) Object.assign(kids, { session: 0, given: 0, free: false });
+        keepKids();
+        return reply(id, structuredClone(kids));
+      }
+      case "look":
+        if (args.layout) look.layout = args.layout;
+        if (typeof args.dim === "number") look.dim = args.dim;
+        if (typeof args.wallpaper === "boolean") look.on = args.wallpaper && look.there;
+        if (typeof args.name === "string") {
+          look.name = args.name;
+          show({ type: "greetname", name: args.name });
+        }
+        return reply(id, {
+          ok: true,
+          layout: look.layout,
+          layouts: ["orbit", "cinema", "dock", "grid"],
+          wallpaper: { there: look.there, on: look.on, dim: look.dim, ...(args.thumb && look.there ? { thumb: look.thumb } : {}) },
+          name: look.name,
+        });
+      case "wallpaper":
+        if (args.part === 0) pieces = [];
+        pieces.push(atob(String(args.data)));
+        if (args.part === args.of - 1) Object.assign(look, { there: true, on: true, thumb: btoa(pieces.join("")) });
+        return later(60, () => deliver({ id, ok: true, data: { ok: true, got: args.part + 1 } }));
+      case "pickPhoto": {
+        // A plain browser's own question for a file (in the app this op is the phone's, also in demo mode).
+        const ask = Object.assign(document.createElement("input"), { type: "file", accept: "image/*" });
+        ask.onchange = () => {
+          const file = ask.files?.[0];
+          if (!file) return reply(id, { src: null });
+          const reader = new FileReader();
+          reader.onload = () => reply(id, { src: String(reader.result) });
+          reader.readAsDataURL(file);
+        };
+        ask.oncancel = () => reply(id, { src: null });
+        return ask.click();
+      }
+      case "care": {
+        if (args.clear && !clearing) {
+          clearing = true;
+          const gone = openApps.length;
+          later(700 + gone * 900, () => {
+            clearing = false;
+            openApps = [];
+            show({ type: "home" });
+          });
+        }
+        const busy = openApps.reduce((sum, a) => sum + a.mb, 0);
+        return reply(id, {
+          ok: true,
+          memory: { free: 780 - busy, total: 1948, low: false },
+          storage: { free: 1460, total: 5320 },
+          open: openApps.map((a) => ({ pkg: a.pkg, label: mockApps().find((m) => m.pkg === a.pkg)?.label ?? a.pkg })),
+          clearing,
+          up: 12 * 24 * 60 + 200,
+        });
+      }
+      case "timer":
+        state.sleepIn = Math.max(0, Number(args.minutes) || 0);
+        pushState();
+        return reply(id, { ok: true, minutes: state.sleepIn });
+      case "search":
+        show({ type: "typed", text: String(args.text ?? "") });
+        return reply(id, { ok: true, opened: args.youTube ? "YouTube" : "search" });
+      case "quickAdd":
+        // As if the person said yes to Android's question.
+        later(700, () => deliver({ id, ok: true, data: { added: true } }));
+        return;
       case "account":
         return reply(id, account);
       case "signIn":
+        // Either sheet, whatever the pretend phone: in the app's demo the real phone (an iPhone too) chose the ways.
         later(900, () => {
-          account = { ...account, signedIn: true, email: "you@gmail.com" };
+          const way: SignInWay = args.with === "apple" ? "apple" : "google";
+          account = { ...account, signedIn: true, email: PRETEND_EMAIL[way], provider: way };
           event("account", account);
           deliver({ id, ok: true, data: account });
-          // The pretend TV, not linked yet, shows its code at the top of Home.
-          if (!account.tvLinked) show({ type: "linkcode", code: (linkCode = String(Math.floor(10_000_000 + Math.random() * 89_999_999))) });
+          // A TV that can be linked and is not yet shows its code at the top of Home.
+          if (canLink && !account.tvLinked) show({ type: "linkcode", code: (linkCode = String(Math.floor(10_000_000 + Math.random() * 89_999_999))) });
         });
         return;
       case "signOut":
-        account = { signedIn: false, email: null, tvLinked: false, tvOnline: false, tvName: null };
+        account = signedOut();
         event("account", account);
         return reply(id, account);
       case "linkTv":
@@ -594,7 +842,9 @@ export function createMock(deliver: (m: Message) => void): (text: string) => voi
       }
       case "backupList":
         if (!account.signedIn) return noAccount(id);
-        later(500, () => deliver({ id, ok: true, data: { backups: driveFiles().map(listed), email: account.email } }));
+        later(500, () =>
+          deliver({ id, ok: true, data: { backups: driveFiles().map(listed), email: account.provider === "apple" ? PRETEND_DRIVE : account.email } }),
+        );
         return;
       case "backupLoad": {
         if (!account.signedIn) return noAccount(id);
@@ -607,11 +857,11 @@ export function createMock(deliver: (m: Message) => void): (text: string) => voi
         keepDrive(driveFiles().filter((f) => f.id !== args.id));
         return reply(id, {});
       case "deleteAccount": {
-        if (!account.signedIn) return fail(id, "Sign in with Google first.", 401);
+        if (!account.signedIn) return fail(id, "Sign in first.", 401);
         later(1400, () => {
           const removed = args.backups ? driveFiles().length : null;
           if (args.backups) keepDrive([]);
-          account = { signedIn: false, email: null, tvLinked: false, tvOnline: false, tvName: null };
+          account = signedOut();
           event("account", account);
           deliver({ id, ok: true, data: { removed, account } });
         });

@@ -1,12 +1,21 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { popUpAtStart } from "./compat";
 import { useSetup } from "./setup/flow";
+import { startShare } from "./share";
 import { startWorld, useWorld } from "./store";
+import { CompatSheet } from "./ui/Compat";
+import { CareSheet } from "./ui/Care";
 import { Connect } from "./ui/Connect";
+import { CricketSheet } from "./ui/Cricket";
 import { Help } from "./ui/Help";
-import { closeSettings, useSettingsOpen } from "./ui/panel";
+import { ROOM } from "./ui/kit";
+import { KidsSheet } from "./ui/Kids";
+import { closePanel, usePanel } from "./ui/panel";
+import { LookSheet } from "./ui/Look";
 import { Remote } from "./ui/Remote";
 import { SettingsSheet } from "./ui/Sheets";
+import { ShareCard } from "./ui/ShareCard";
 import { Setup } from "./ui/setup/Setup";
 
 /** The room behind everything: the TV's halo ribbon along the top edge, and two low lights. */
@@ -22,14 +31,21 @@ function Backdrop() {
 }
 
 export function App() {
-  useEffect(() => startWorld(), []);
+  useEffect(() => {
+    startShare();
+    startWorld();
+  }, []);
   const { status, page } = useWorld();
   // Orbit Setup comes over everything while it is open: the TV it sets up connects half way, and setup still goes on.
   const setup = useSetup().open;
-  const settings = useSettingsOpen();
+  const panel = usePanel();
   const view = setup ? "setup" : status.state !== "connected" ? "connect" : page === "help" ? "help" : "remote";
+  // "Is your TV compatible?" shows by itself once, to someone with no TV yet and nothing else open.
+  const now = useRef({ hasTv: false, busy: false });
+  now.current = { hasTv: !!status.tv, busy: setup || !!panel };
+  useEffect(() => popUpAtStart(() => now.current), []);
   return (
-    <div className="grain relative h-full overflow-hidden bg-ink">
+    <div id={ROOM} className="grain relative h-full overflow-hidden bg-ink">
       <Backdrop />
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
@@ -51,7 +67,13 @@ export function App() {
           )}
         </motion.div>
       </AnimatePresence>
-      <SettingsSheet open={settings && !setup} onClose={closeSettings} status={status} />
+      <SettingsSheet open={panel === "settings" && !setup} onClose={closePanel} status={status} />
+      <CareSheet open={panel === "care" && !setup && status.state === "connected"} onClose={closePanel} status={status} />
+      <CricketSheet open={panel === "cricket" && !setup && status.state === "connected"} onClose={closePanel} />
+      <KidsSheet open={panel === "kids" && !setup && status.state === "connected"} onClose={closePanel} status={status} />
+      <LookSheet open={panel === "look" && !setup && status.state === "connected"} onClose={closePanel} status={status} />
+      <CompatSheet status={status} />
+      <ShareCard />
     </div>
   );
 }

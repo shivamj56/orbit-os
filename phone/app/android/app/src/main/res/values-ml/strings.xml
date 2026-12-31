@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="quick_widget">Orbit തുറക്കാതെ തന്നെ വോളിയം, മ്യൂട്ട്, പ്ലേ, ഉറക്കം</string>
+    <string name="quick_open">റിമോട്ട് തുറക്കുക</string>
+    <string name="quick_choose">Orbit-ൽ നിങ്ങളുടെ ടിവി തിരഞ്ഞെടുക്കുക</string>
+    <string name="quick_no_tv">ടിവി വീണ്ടും ജോടിയാക്കാൻ Orbit തുറക്കുക</string>
+    <string name="quick_away">ടിവി പ്രതികരിക്കുന്നില്ല</string>
+    <string name="quick_cannot">ഈ ടിവിക്ക് അത് ചെയ്യാനാകില്ല</string>
+    <string name="volume_down">വോളിയം കുറയ്ക്കുക</string>
+    <string name="mute">മ്യൂട്ട് ചെയ്യുക</string>
+    <string name="volume_up">വോളിയം കൂട്ടുക</string>
+    <string name="play">പ്ലേ ചെയ്യുക അല്ലെങ്കിൽ താൽക്കാലികമായി നിർത്തുക</string>
+    <string name="sleep">ഉറക്കം</string>
+</resources>

@@ -16,6 +16,7 @@ import 'dart:typed_data';
 
 import '../../setup/adb.dart';
 import '../../setup/setup_host.dart';
+import '../links.dart';
 import 'brand.dart';
 
 /// Opens the TCP connection to the TV's debugging port and hands it over as an ADB byte stream.
@@ -60,6 +61,8 @@ class FireTv extends BrandTv implements InstallsApps {
     Cap.power,
     Cap.settings,
     Cap.nowPlaying,
+    Cap.open,
+    Cap.search,
   };
 
   @override
@@ -115,7 +118,12 @@ class FireTv extends BrandTv implements InstallsApps {
     final watched = _WatchedTransport(raw, _ended);
     final AdbConnection connection;
     try {
-      connection = await AdbConnection.open(watched, _crypto, allowTimeout: _allowWait);
+      connection = await AdbConnection.open(
+        watched,
+        _crypto,
+        allowTimeout: _allowWait,
+        onAuthWaiting: () => onPrompt?.call(),
+      );
     } on AdbFailure catch (failure) {
       throw switch (failure.reason) {
         'refused' => const BrandRefused(BrandRefused.denied, 'The Fire TV was told not to allow this phone.'),
@@ -239,6 +247,8 @@ class FireTv extends BrandTv implements InstallsApps {
     RemoteKey.volumeUp: 24,
     RemoteKey.volumeDown: 25,
     RemoteKey.playPause: 85,
+    RemoteKey.play: 126,
+    RemoteKey.pause: 127,
     RemoteKey.next: 87,
     RemoteKey.previous: 88,
     RemoteKey.forward: 90,
@@ -419,6 +429,32 @@ class FireTv extends BrandTv implements InstallsApps {
     throw const BrandError('That app would not open.');
   }
 
+  static const String _youTube = 'com.amazon.firetv.youtube';
+
+  /// As Android opens any link (`am start` with the VIEW action): a video in YouTube when the TV has it, else, like any
+  /// other link, in the app that takes it. `am` prints "Error: …" and still exits well, so its words are read.
+  @override
+  Future<Opened> open(Uri link) async {
+    final video = YouTubeVideo.of(link);
+    if (video != null && await _view(video.watch, package: _youTube)) return Opened.youTube;
+    if (await _view(link)) return Opened.link;
+    throw const BrandError('Nothing on the TV can open that link.');
+  }
+
+  /// YouTube's results; Fire TV's own search takes no words from outside.
+  @override
+  Future<Opened> search(String words, {bool youTube = false}) async {
+    final results = youTubeResults(words);
+    if (await _view(results, package: _youTube) || await _view(results)) return Opened.youTube;
+    throw const BrandError('Nothing on the TV can open that link.');
+  }
+
+  Future<bool> _view(Uri link, {String? package}) async {
+    final to = package == null ? '' : ' -p $package';
+    final out = await _queued('am start -a android.intent.action.VIEW -d ${_quote('$link')}$to 2>&1');
+    return !out.contains('Error');
+  }
+
   @override
   Future<(String, Uint8List)?> icon(String id) async => null;
 
@@ -474,9 +510,9 @@ class FireTv extends BrandTv implements InstallsApps {
           try {
             await connection.push(apk, path);
           } on AdbFailure catch (failure) {
-            // The connection may be gone (handled by the caller); otherwise the TV would not take the file.
-            if (_open) throw const BrandError('The install failed.');
-            throw BrandUnreachable(failure);
+            // The TV would not take the file, and says why; any other failure is the connection's (handled by the caller).
+            if (failure.reason == 'refused') throw BrandError(failure.message);
+            rethrow;
           }
         });
         out = await _shell('pm install -r -g $path', timeout: const Duration(minutes: 3));

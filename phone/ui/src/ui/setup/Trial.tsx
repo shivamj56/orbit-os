@@ -5,6 +5,7 @@ import {
   closeSetup,
   endTrialNow,
   finishUntrial,
+  olderAndroid,
   removeTrial,
   setCloseDev,
   setUpAfterTrial,
@@ -191,7 +192,11 @@ export function Tried() {
       </Rise>
       <Rise className="mt-5">
         <Card className="flex flex-col gap-3.5 p-4">
-          <Choice title={t("Set up Orbit OS")}>{t("Orbit Home becomes the home screen, the apps you choose are switched off, and this phone becomes the remote. Undo puts it all back.")}</Choice>
+          <Choice title={t("Set up Orbit OS")}>
+            {olderAndroid(f)
+              ? t("A calm home screen and the ad apps switched off, with one-tap undo.")
+              : t("Orbit Home becomes the home screen, the apps you choose are switched off, and this phone becomes the remote. Undo puts it all back.")}
+          </Choice>
           <Choice title={t("Remove Orbit")}>{t("Orbit Home comes off the TV, and the TV is just as it was.")}</Choice>
         </Card>
       </Rise>

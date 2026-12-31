@@ -105,9 +105,10 @@ class TvRemote {
     _refresh();
   }
 
-  /// Firebase did not start: the Wi-Fi path only.
+  /// Firebase did not start: the Wi-Fi path only (the page hears `available` false and offers no account).
   void cloudUnavailable() {
     if (!_cloudSettled.isCompleted) _cloudSettled.complete();
+    _refresh();
   }
 
   bool get cloudAvailable => _cloud != null;
@@ -119,7 +120,23 @@ class TvRemote {
   bool get onCloud {
     final cloud = _cloud;
     if (cloud == null || directActive || wifi.isConnected || _wifiAnswersUnpaired) return false;
-    return cloud.usable;
+    return cloud.usable && _cloudIsChosen;
+  }
+
+  /// The TV the account is linked to is the one chosen on this phone. The cloud may stand in for no other: in a home with
+  /// two TVs, a press meant for the one that is asleep would work the other. A TV tells the same name of its own both ways,
+  /// so that is what is compared. Where it says nothing (the TV has none, or two here have the same), the cloud stands in
+  /// only while this phone knows of no other TV with Orbit OS.
+  bool get _cloudIsChosen {
+    final chosen = wifi.status.tv;
+    if (chosen == null) return true;
+    final linked = _cloud?.name;
+    final others = [
+      for (final tv in wifi.status.found)
+        if (tv.address != chosen.address) tv.name,
+    ];
+    if (linked == null || linked == 'TV' || chosen.name == 'TV' || others.contains(linked)) return others.isEmpty;
+    return linked == chosen.name;
   }
 
   bool get _wifiAnswersUnpaired {
@@ -163,17 +180,20 @@ class TvRemote {
     };
     return [
       for (final f in direct.found)
-        if (!orbitAddresses.contains(f.address))
-          FoundTv(
-            name: f.name,
-            address: f.address,
-            port: f.effectivePort,
-            named: true,
-            kind: f.kind.wire,
-            model: f.model,
-          ),
+        if (!orbitAddresses.contains(f.address)) _asFound(f),
     ];
   }
+
+  static FoundTv _asFound(BrandFound f) => FoundTv(
+    name: f.name,
+    address: f.address,
+    port: f.effectivePort,
+    named: true,
+    kind: f.kind.wire,
+    model: f.model,
+    software: f.software,
+    inches: f.inches,
+  );
 
   List<FoundTv> _allFound() => [...wifi.status.found, ..._otherFound()];
 
@@ -183,7 +203,7 @@ class TvRemote {
     final cloud = _cloud;
     final account = _account;
     if (wifi.isConnected || _wifiAnswersUnpaired || cloud == null || account == null || !account.signedIn) return w;
-    if (!cloud.linked) return w;
+    if (!cloud.linked || !_cloudIsChosen) return w;
     final tv = SavedTv(name: cloud.name ?? 'TV', address: 'cloud', port: 0, udp: null);
     if (cloud.usable) return LinkStatus(state: LinkState.connected, tv: tv, found: w.found, via: 'cloud');
     if (w.state == LinkState.found) return w;
@@ -198,14 +218,22 @@ class TvRemote {
     );
   }
 
-  /// `account`: `{"signedIn","email","tvLinked","tvOnline","tvName"}` (all false/null without Firebase).
+  /// `account`: `{"available","signedIn","provider","email","tvLinked","tvOnline","tvName"}`. Without Firebase all
+  /// false/null; `available` false once it is known that Firebase did not start (no account can work in this run).
   Map<String, Object?> get accountJson =>
       _cloud?.accountJson() ??
-      const {'signedIn': false, 'email': null, 'tvLinked': false, 'tvOnline': false, 'tvName': null};
+      {
+        'available': !_cloudSettled.isCompleted,
+        'signedIn': false,
+        'provider': null,
+        'email': null,
+        'tvLinked': false,
+        'tvOnline': false,
+        'tvName': null,
+      };
 
   /// The last TV state from the way in use (for a page that loads again).
-  Map<String, Object?>? get tvState =>
-      directActive ? direct!.tvState : (onCloud ? _cloud?.lastState : wifi.tvState);
+  Map<String, Object?>? get tvState => directActive ? direct!.tvState : (onCloud ? _cloud?.lastState : wifi.tvState);
 
   // ---- what the page asks for ----
 
@@ -224,6 +252,28 @@ class TvRemote {
     await Future.wait<void>([wifi.discover(), if (direct != null) direct!.discover()]);
     _refresh();
     return status.found;
+  }
+
+  /// A TV Orbit OS cannot go on: every other make but Android TV. Orbit Setup offers it as a remote, so nobody is sent
+  /// to look for Android's developer options on a TV that has none.
+  static bool remoteOnly(FoundTv tv) => tv.kind != kOrbitKind && tv.kind != TvKind.androidtv.wire;
+
+  /// For `setupScan`: the TVs of every other make on this Wi-Fi, after one search for them.
+  Future<List<FoundTv>> findMakes() async {
+    await direct?.discover();
+    return _otherFound();
+  }
+
+  /// `setupMake`: the TV at [address] when Orbit OS cannot go on it. Null for an Android TV, and when nothing there
+  /// says what it is.
+  Future<FoundTv?> remoteOnlyAt(String address) async {
+    for (final tv in _otherFound()) {
+      if (tv.address == address) return remoteOnly(tv) ? tv : null;
+    }
+    final found = await direct?.probe(address);
+    if (found == null) return null;
+    final tv = _asFound(found);
+    return remoteOnly(tv) ? tv : null;
   }
 
   /// `connect`: the TV at [address] becomes the chosen one. With [kind] of another make (a `found` entry's `kind`), the
@@ -315,6 +365,12 @@ class TvRemote {
   /// `setupAdopt`: take the TV and token the setup script just paired, over the Wi-Fi door.
   Future<LinkStatus> adopt(String address, int port, String token, String name) async {
     await wifi.adopt(address, port, token, name);
+    // It is the chosen TV now, also when the phone drove it as a remote until this setup, or another TV beside it.
+    final direct = this.direct;
+    if (direct != null && direct.active) {
+      await direct.release();
+      _applyFront();
+    }
     _refresh();
     return status;
   }
@@ -424,15 +480,17 @@ class TvRemote {
     return accountJson;
   }
 
-  Future<Map<String, Object?>> signIn() async {
+  /// `signIn` with Google, or with [apple] Sign in with Apple (an iPhone only).
+  Future<Map<String, Object?>> signIn({bool apple = false}) async {
     final account = await _cloudAccount();
+    if (apple && !account.offersApple) throw const OpError(400, 'Sign in with Apple is only on iPhone.');
     try {
-      await account.signIn();
+      await account.signIn(apple: apple);
     } on SignInFailed catch (e) {
       throw OpError(e.cancelled ? 499 : (e.offline ? 0 : 401), e.words);
     } on Object catch (e) {
       debugPrint('orbit: sign-in: $e');
-      throw const OpError(401, 'Google could not sign you in. Try again.');
+      throw OpError(401, '${apple ? 'Apple' : 'Google'} could not sign you in. Try again.');
     }
     _refresh();
     return accountJson;
@@ -465,16 +523,22 @@ class TvRemote {
 
   // ---- backups in Google Drive, and deleting the account ----
 
-  /// The Google account backups go to: the one signed in. Throws [DriveError] `noAccount`.
+  /// The Google account backups go to: the one signed in, or for an Apple account the Google account chosen for them
+  /// (Google's sheet asks the first time). Throws [DriveError] `noAccount`.
   Future<String> backupEmail() async {
     await cloudReady;
     final account = _account;
-    final email = account?.email;
-    if (account == null || !account.signedIn || email == null) {
-      throw const DriveError(
+    if (account == null || !account.signedIn) {
+      throw DriveError(
         'noAccount',
-        'Sign in with Google first. Orbit keeps the backups in that account\'s own Google Drive.',
+        account != null && account.offersApple
+            ? 'Sign in first. Orbit keeps the backups in a Google Drive of your own.'
+            : 'Sign in with Google first. Orbit keeps the backups in that account\'s own Google Drive.',
       );
+    }
+    final email = await account.driveEmail();
+    if (email == null) {
+      throw const DriveError('noAccount', 'Choose a Google account in Google\'s sheet: the backups go to its Drive.');
     }
     return email;
   }
@@ -483,12 +547,13 @@ class TvRemote {
   /// everything the cloud keeps under the account, then the Firebase user itself, and sign-out.
   Future<Map<String, Object?>> deleteAccount({required bool backups, DriveBackups? drive}) async {
     final account = await _cloudAccount();
-    final email = account.email;
-    if (!account.signedIn || email == null) throw const OpError(401, 'Sign in with Google first.');
+    if (!account.signedIn) throw OpError(401, account.signInFirst);
     int? removed;
     if (backups) {
       if (drive == null) throw const DriveError('auth', 'Google Drive is not available in this build of Orbit.');
-      removed = await drive.deleteAll(email);
+      // An Apple account that never chose a Google account for backups has none in any Drive.
+      final email = await account.driveEmail(prompt: false);
+      removed = email == null ? 0 : await drive.deleteAll(email);
     }
     final cloud = _cloud!;
     await cloud.eraseAll();

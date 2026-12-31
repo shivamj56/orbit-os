@@ -3,6 +3,7 @@
 // only the home screen changes.
 import { closeSetup, confirmSwitch, finishSwitch, setCloseDev, switchAgain, tvName, useSetup, type Flow } from "../../setup/flow";
 import { runWentWell, switchRows, whatStopped } from "../../setup/lines";
+import { useWorld } from "../../store";
 import * as I from "../icons";
 import { Ring, StepRow } from "./Install";
 import { Brand, Card, DoneMark, Lead, Primary, Rise, Screen, SectionLabel, Switch, TextButton, Title } from "./parts";
@@ -10,14 +11,15 @@ import { t, tm } from "../../i18n";
 
 const SwitchBrand = () => <Brand aside={<span className="text-[13px] tracking-[0.3px] text-dusk">{t("Home screen")}</span>} />;
 
-/** The words of each way: what the button says, and what the person gets. */
-export function switchWords(to: Flow["to"], name: string) {
+/** The words of each way: what the button says, and what the person gets. `live`: this app brings Orbit Live TV. */
+export function switchWords(to: Flow["to"], name: string, live: boolean) {
   const tv = name === "your TV" ? t("the TV") : name;
   return to === "stock"
     ? {
         title: t("Use the TV's own home screen"),
-        lead:
-          name === "your TV"
+        lead: !live
+          ? t("Only Home changes. Orbit Home stays on the TV for when you want it back.")
+          : name === "your TV"
             ? t("The TV goes back to the home screen it came with. Only the home screen changes: Orbit Home and Orbit Live TV stay on the TV, and you can come back to Orbit Home from here any time.")
             : t("{tv} goes back to the home screen it came with. Only the home screen changes: Orbit Home and Orbit Live TV stay on the TV, and you can come back to Orbit Home from here any time.", { tv: name }),
         button: t("Use the TV's own home screen"),
@@ -29,7 +31,9 @@ export function switchWords(to: Flow["to"], name: string) {
       }
     : {
         title: t("Use Orbit Home again"),
-        lead: t("Orbit Home becomes {tv}'s home screen again, with your greeting and Live TV first. The TV's own home screen stays on the TV, ready for another switch.", { tv }),
+        lead: live
+          ? t("Orbit Home becomes {tv}'s home screen again, with your greeting and Live TV first. The TV's own home screen stays on the TV, ready for another switch.", { tv })
+          : t("Orbit Home becomes the home screen once more."),
         button: t("Use Orbit Home"),
         doing: t("Making Orbit Home {tv}'s home screen", { tv }),
         done: t("Orbit Home is Home again"),
@@ -52,7 +56,8 @@ function Compare({ active, title, children }: { active: boolean; title: string; 
 
 export function SwitchConfirm() {
   const f = useSetup();
-  const words = switchWords(f.to, tvName(f));
+  const { phone, tv } = useWorld();
+  const words = switchWords(f.to, tvName(f), phone.liveTv);
   if (f.tv?.address === "cloud") {
     return (
       <Screen label={t("Switching needs the home Wi-Fi")} top={28}>
@@ -94,7 +99,9 @@ export function SwitchConfirm() {
             {t("Only Home changes. Every app stays as it is now, and you can switch back any time.")}
           </Compare>
           <Compare active={false} title={t("Undo Orbit OS on this TV")}>
-            {t("Takes Orbit off the TV entirely: the apps Orbit switched off come back on, the TV's settings go back, and Orbit's own apps come off.")}
+            {tv?.store
+              ? t("What it switched off comes back on, and the TV's own home screen and settings come back. Orbit Home stays: it was on the TV before.")
+              : t("Takes Orbit off the TV entirely: the apps Orbit switched off come back on, the TV's settings go back, and Orbit's own apps come off.")}
           </Compare>
         </Card>
       </Rise>
@@ -124,7 +131,8 @@ function switchPercent(f: Flow): number {
 
 export function Switching() {
   const f = useSetup();
-  const words = switchWords(f.to, tvName(f));
+  const { phone } = useWorld();
+  const words = switchWords(f.to, tvName(f), phone.liveTv);
   return (
     <Screen label={words.doing} top={28}>
       <SwitchBrand />
@@ -150,7 +158,8 @@ export function Switching() {
 
 export function Switched() {
   const f = useSetup();
-  const words = switchWords(f.to, tvName(f));
+  const { phone } = useWorld();
+  const words = switchWords(f.to, tvName(f), phone.liveTv);
   const ok = !f.runError && runWentWell(f.run);
   if (!ok) {
     const stopped = whatStopped(f.run, "switch", 0, f.to);

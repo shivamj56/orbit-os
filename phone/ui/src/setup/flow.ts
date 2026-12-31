@@ -6,22 +6,30 @@ import { useMemo, useSyncExternalStore } from "react";
 import {
   bridge,
   BridgeError,
+  chooseTv as connectTv,
   cloud,
   drive,
   haptic,
   setupTv,
+  storeHasOrbit,
   type DriveBackup,
   type SetupProps,
   type SetupRecord,
   type SetupTvFound,
+  type SignInWay,
   type TvRef,
 } from "../bridge";
-import { setAccount } from "../store";
+import { isOrbit } from "../makes";
+import { signInFailed } from "../signin";
+import { setAccount, worldNow } from "../store";
 import { backupBytes, backupText, buildBackup, canBackUp, parseBackup, type BackupInput } from "./backup";
+import { TV_BUILD } from "./build";
 import { catalog, type Answer, type CatalogQuestion } from "./catalog";
 import { applyLine, freshRun, installRows, parseLine, runWentWell, type HomeChoice, type Run } from "./lines";
 import {
   ORBIT_HOMES,
+  appChanges,
+  appsOnTv,
   buildPlan,
   disabledByRecord,
   mergeUndo,
@@ -30,17 +38,20 @@ import {
   parsePackages,
   stockLauncher,
   visibleQuestions,
+  wantApp,
   type Plan,
+  type TvAppGroup,
 } from "./plan";
 import { mark, t } from "../i18n";
 
 /** The app's own version, for the backups it makes (phone/app/pubspec.yaml). */
-export const APP_VERSION = "1.6.0";
+export const APP_VERSION = "1.8.0";
 
 export type SetupStep =
   | "welcome"
   | "find"
   | "devmode"
+  | "store"
   | "allow"
   | "questions"
   | "plan"
@@ -60,14 +71,21 @@ export type SetupStep =
   | "trying"
   | "tried"
   | "removing"
-  | "removed";
+  | "removed"
+  | "apps"
+  | "choose"
+  | "changing"
+  | "changed"
+  | "update"
+  | "updating"
+  | "updated";
 
 /**
  * What the flow is for: putting Orbit OS on a TV, undoing it, switching the TV's home screen from Settings, backing up
- * the TV's own setup to Google Drive, or the list of those backups (from which Undo can start); or trying Orbit on a TV
- * for 15 minutes before setting it up.
+ * the TV's own setup to Google Drive, or the list of those backups (from which Undo can start); trying Orbit on a TV
+ * for 15 minutes before setting it up; switching the apps of a TV that is set up; or bringing it this app's Orbit.
  */
-export type FlowMode = "install" | "undo" | "switch" | "backup" | "backups" | "account" | "trial";
+export type FlowMode = "install" | "undo" | "switch" | "backup" | "backups" | "account" | "trial" | "apps" | "update";
 
 /** A trial of Orbit on the chosen TV (phone/SPEC.md, "Trying Orbit before setting it up"). */
 export interface TrialState {
@@ -141,7 +159,9 @@ export interface FromBackup {
 
 /** Where the scripts and their files go on the TV. */
 export const TV_DIR = "/data/local/tmp/orbit";
-const ASSETS = ["orbit-setup.sh", "orbit-undo.sh", "orbit-home.apk", "orbit-live.apk"];
+const ASSETS = ["orbit-setup.sh", "orbit-undo.sh", "orbit-home.apk"];
+/** The files a setup sends: Orbit Live TV with them, from an app that carries it (not the iPhone's). */
+const assetsNow = () => (worldNow().phone.liveTv ? [...ASSETS, "orbit-live.apk"] : ASSETS);
 const HOME_QUERY = "cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME";
 const DOOR_PORT = 8090;
 /** Orbit Home's greeting takes the first line of name.txt, at most this long. */
@@ -160,9 +180,14 @@ export interface Flow {
   /** The step Undo was started from inside the flow (Ready, or a setup that stopped), for Back. */
   undoFrom: SetupStep | null;
   tv: SetupTv | null;
+  /** The chosen TV when Orbit OS cannot go on it: Developer mode then offers the remote instead of its guide. */
+  other: TvRef | null;
 
-  scan: { busy: boolean; tvs: SetupTv[]; rounds: number; error: string | null };
+  /** `others`: the TVs found that Orbit OS cannot go on (Samsung, LG, Roku, Fire TV). */
+  scan: { busy: boolean; tvs: SetupTv[]; others: TvRef[]; rounds: number; error: string | null };
   probe: { open: boolean | null; busy: boolean; note: string | null };
+  /** The other way, without developer mode: the TV's app store has Orbit, and Orbit answers on the TV. */
+  store: { there: boolean; up: boolean };
   conn: { state: "idle" | "connecting" | "waiting" | "connected" | "failed"; error: string | null; props: SetupProps | null };
   read: { state: "idle" | "busy" | "done" | "failed"; error: string | null; enabled: string[]; disabled: string[]; stock: string | null };
   /** Continue was pressed while the TV was still being read: it goes on when the reading is done. */
@@ -192,7 +217,8 @@ export interface Flow {
   name: string;
   nameBusy: boolean;
   nameError: string | null;
-  signingIn: boolean;
+  /** The way whose sign-in sheet is open (Apple's or Google's), or null. */
+  signingIn: SignInWay | null;
   signInError: string | null;
 
   closeDev: boolean;
@@ -207,6 +233,8 @@ export interface Flow {
   viaFind: boolean;
   account: AccountDeletion;
   trial: TrialState;
+  /** The apps of a TV that is set up: the TV's own record, what the person wants of each app, and how many the run moves. */
+  apps: { record: string[]; wanted: Record<string, boolean>; on: number; off: number };
 }
 
 const freshBackup = (): BackupState => ({ state: "idle", text: null, bytes: 0, readTv: false, saved: null, error: null });
@@ -220,8 +248,10 @@ function initial(): Flow {
     dir: 1,
     undoFrom: null,
     tv: null,
-    scan: { busy: false, tvs: [], rounds: 0, error: null },
+    other: null,
+    scan: { busy: false, tvs: [], others: [], rounds: 0, error: null },
     probe: { open: null, busy: false, note: null },
+    store: { there: false, up: false },
     conn: { state: "idle", error: null, props: null },
     read: { state: "idle", error: null, enabled: [], disabled: [], stock: null },
     continuing: false,
@@ -242,7 +272,7 @@ function initial(): Flow {
     name: "",
     nameBusy: false,
     nameError: null,
-    signingIn: false,
+    signingIn: null,
     signInError: null,
     closeDev: true,
     closing: false,
@@ -253,6 +283,7 @@ function initial(): Flow {
     viaFind: false,
     account: { state: "idle", backups: true, email: null, error: null, removed: null },
     trial: freshTrial(),
+    apps: { record: [], wanted: {}, on: 0, off: 0 },
   };
 }
 
@@ -300,10 +331,22 @@ export function modelName(f: Pick<Flow, "tv" | "conn">): string | null {
   return model;
 }
 
+/**
+ * The Android of a TV from before Android 13, null for any other: Orbit's door for the phone and its Control Center need 13
+ * (Orbit Home's HomeKeyService). Such a TV gets the home screen and the choice of apps, and the phone is not its Orbit remote.
+ */
+export function olderAndroid(f: Pick<Flow, "conn">): string | null {
+  const { sdk, release } = f.conn.props ?? {};
+  return sdk && sdk < 33 ? release || String(sdk) : null;
+}
+
 export const tvName = (f: Pick<Flow, "tv">) => (f.tv?.name && f.tv.name !== "TV" ? f.tv.name : "your TV");
 
 /** tvName as the screen shows it: a TV's own name, or "your TV" in the language on screen. */
 export const tvLabel = (name: string) => (name === "your TV" ? t("your TV") : name);
+
+/** The button that connects. "Your TV" cannot stand for a name in it: in Hindi and others the words round it would have to change. */
+export const connectLabel = (name: string) => (["TV", "your TV", "Your TV"].includes(name) ? t("Connect") : t("Connect to {name}", { name }));
 
 // ---- the phone's Back ----
 
@@ -348,18 +391,20 @@ const FIRST: Record<FlowMode, SetupStep> = {
   backups: "backups",
   account: "account",
   trial: "welcome",
+  apps: "apps",
+  update: "update",
 };
 
 /**
  * Opens Orbit Setup: to put Orbit OS on a TV; or, for `tv` (the TV this phone is connected to), to undo it, to switch
- * its home screen to `to`, or to back its own setup up to Google Drive; or the list of those backups.
+ * its home screen to `to`, to switch its apps, or to back its own setup up to Google Drive; or the list of those backups.
  */
 export function openSetup(mode: FlowMode, tv?: TvRef | null, to: HomeChoice = "stock") {
   if (flow.open) return;
   wire();
   flow = initial();
   set({ open: true, mode, step: FIRST[mode], dir: 1, to });
-  if (mode === "undo" || mode === "switch" || mode === "backup") {
+  if (mode === "undo" || mode === "switch" || mode === "backup" || mode === "apps" || mode === "update") {
     if (tv) set({ tv: { name: tv.name, address: tv.address, model: null, orbit: true } });
     loadRecord().then(() => {
       if (flow.open && flow.mode === "backup") prepareBackup();
@@ -394,6 +439,7 @@ function stopJobs() {
   window.clearTimeout(probeTimer);
   window.clearTimeout(scanTimer);
   window.clearTimeout(moveOnTimer);
+  stopStore();
 }
 
 // ---- moving between screens ----
@@ -403,13 +449,17 @@ function go(step: SetupStep, dir: 1 | -1 = 1) {
   const from = flow.step;
   if (from === "find") stopScan();
   if (from === "devmode") stopProbe();
+  if (from === "store") stopStore();
   set({ step, dir });
   if (step === "find") startScan();
   if (step === "devmode") startProbe(dir);
+  if (step === "store") waitForOrbit();
   if (step === "allow") startConnect();
   if (step === "installing") runInstall();
   if (step === "undoing") runUndo();
   if (step === "switching") runSwitch();
+  if (step === "changing") runApps();
+  if (step === "updating") runUpdate();
   if (step === "trying" && (flow.trial.state === "idle" || flow.trial.state === "failed")) runTrial();
   if (step === "removing") runUntrial();
   if (step === "ready" && flow.backup.state === "idle") prepareBackup();
@@ -429,6 +479,7 @@ export function back(): boolean {
       go(flow.mode === "install" || flow.viaFind ? "find" : FIRST[flow.mode], -1);
       return true;
     case "allow":
+    case "store":
       go("devmode", -1);
       return true;
     case "questions":
@@ -468,6 +519,21 @@ export function back(): boolean {
       return false;
     case "switched":
       finishSwitch();
+      return false;
+    case "apps":
+      closeSetup();
+      return false;
+    case "choose":
+      go("apps", -1);
+      return true;
+    case "changed":
+      finishApps();
+      return false;
+    case "update":
+      closeSetup();
+      return false;
+    case "updated":
+      finishUpdate();
       return false;
     case "backup":
       if (flow.backup.state === "saving" || flow.backup.state === "reading") return true;
@@ -509,9 +575,9 @@ function startScan() {
   const round = async () => {
     if (job !== scanJob) return;
     try {
-      const { tvs } = await setupTv.scan(4);
+      const { tvs, others } = await setupTv.scan(4);
       if (job !== scanJob) return;
-      mergeFound(Array.isArray(tvs) ? tvs : []);
+      mergeFound(Array.isArray(tvs) ? tvs : [], Array.isArray(others) ? others : []);
     } catch (e) {
       if (job !== scanJob) return;
       set({ scan: { ...flow.scan, error: (e as Error).message || t("Orbit could not look on this Wi-Fi.") } });
@@ -537,7 +603,14 @@ export function rescan() {
   if (!flow.scan.busy) startScan();
 }
 
-function mergeFound(found: SetupTvFound[]) {
+function mergeFound(found: SetupTvFound[], remotes: TvRef[]) {
+  const others = [...flow.scan.others];
+  for (const o of remotes) {
+    if (!o || typeof o.address !== "string" || !o.address) continue;
+    const i = others.findIndex((x) => x.address === o.address);
+    if (i >= 0) others[i] = o;
+    else others.push(o);
+  }
   const tvs = [...flow.scan.tvs];
   for (const t of found) {
     if (!t || typeof t.address !== "string" || !t.address) continue;
@@ -546,7 +619,8 @@ function mergeFound(found: SetupTvFound[]) {
     if (i >= 0) tvs[i] = { ...tvs[i], ...tv, manual: false };
     else tvs.push(tv);
   }
-  set({ scan: { ...flow.scan, tvs } });
+  // A TV listed before its make was known (LG answers as a Google Cast device too) moves over.
+  set({ scan: { ...flow.scan, others, tvs: tvs.filter((x) => !others.some((o) => o.address === x.address)) } });
 }
 
 export function chooseTv(tv: SetupTv) {
@@ -578,6 +652,22 @@ export function chooseTv(tv: SetupTv) {
   go("devmode");
 }
 
+/** A TV Orbit OS cannot go on: Setup closes, and the phone becomes that TV's remote. */
+export function connectAsRemote(tv: TvRef) {
+  haptic("medium");
+  closeSetup();
+  connectTv(tv).catch(() => {});
+}
+
+/** Where Google's own remote answers on a Google TV or Android TV. */
+const GOOGLE_REMOTE_PORT = 6466;
+
+/** The phone as a plain remote of the chosen TV: for one that opens no door to Orbit (an Android from before 13). */
+export function connectThroughGoogle() {
+  const tv = flow.tv;
+  if (tv) connectAsRemote({ name: tv.name, address: tv.address, port: GOOGLE_REMOTE_PORT, kind: "androidtv", model: tv.model });
+}
+
 const ADDRESS = /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)$/;
 const HOSTNAME = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$/i;
 
@@ -599,7 +689,11 @@ let probeTimer = 0;
 
 function startProbe(dir: 1 | -1) {
   const job = ++probeJob;
-  set({ probe: { open: null, busy: false, note: null } });
+  const other = flow.scan.others.find((o) => o.address === flow.tv?.address) ?? null;
+  set({ probe: { open: null, busy: false, note: null }, other });
+  if (other) return;
+  if (flow.tv && !flow.tv.orbit) askMake(job, flow.tv.address);
+  askStore();
   const tick = async () => {
     const tv = flow.tv;
     if (job !== probeJob || !tv) return;
@@ -625,6 +719,73 @@ function startProbe(dir: 1 | -1) {
 function stopProbe() {
   probeJob++;
   window.clearTimeout(probeTimer);
+}
+
+// ---- 2, the other way: from the TV's own app store (phone/SPEC.md, "Without developer mode") ----
+
+let storeJob = 0;
+let storeTimer = 0;
+
+/** Once the TV app is in the store, a first setup offers it beside developer mode. A TV with Orbit OS is past that. */
+async function askStore() {
+  if (flow.mode !== "install" || flow.store.there || flow.tv?.orbit) return;
+  const there = await storeHasOrbit();
+  if (there && flow.open) set({ store: { ...flow.store, there } });
+}
+
+export function setUpOnTheTv() {
+  haptic("medium");
+  go("store");
+}
+
+/** The person installs and switches on at the TV; Orbit's door opens there as its helper comes up. */
+function waitForOrbit() {
+  const job = ++storeJob;
+  set({ store: { ...flow.store, up: false } });
+  const look = async () => {
+    const tv = flow.tv;
+    if (job !== storeJob || !tv) return;
+    let up = false;
+    try {
+      up = !!(await setupTv.probe(tv.address, DOOR_PORT)).open;
+    } catch {
+      up = false;
+    }
+    if (job !== storeJob) return;
+    if (up) {
+      haptic("success");
+      set({ store: { ...flow.store, up } });
+      storeTimer = window.setTimeout(pairNow, 1600);
+      return;
+    }
+    storeTimer = window.setTimeout(look, 2500);
+  };
+  look();
+}
+
+function stopStore() {
+  storeJob++;
+  window.clearTimeout(storeTimer);
+}
+
+/** Setup is over for the phone: it becomes this TV's remote as any phone does, with the six digits the TV shows. */
+export function pairNow() {
+  const tv = flow.tv;
+  if (!tv || flow.step !== "store") return;
+  closeSetup();
+  connectTv({ name: tv.name, address: tv.address, port: DOOR_PORT }).catch(() => {});
+}
+
+/** A typed address, or a TV known only by its Google Cast advert, may be an LG or a Samsung: nothing to turn on there. */
+async function askMake(job: number, address: string) {
+  try {
+    const { other } = await setupTv.make(address);
+    if (job !== probeJob || !other) return;
+    stopProbe();
+    set({ other });
+  } catch {
+    // Nothing there says what it is: the guide stays.
+  }
 }
 
 /** "It's on": look straight away. */
@@ -704,6 +865,7 @@ async function startConnect() {
       readTv();
       if (!flow.recordLoaded) loadRecord();
     }
+    if (flow.mode === "apps") readTv();
   } catch (e) {
     if (job !== connectJob || !flow.open) return;
     haptic("error");
@@ -725,8 +887,9 @@ async function readTv() {
     if (!enabled.length) throw new Error("no packages");
     const disabled = parsePackages((await setupTv.shell("pm list packages -d")).out ?? "");
     const stock = stockLauncher((await setupTv.shell(HOME_QUERY)).out ?? "");
+    const record = flow.mode === "apps" ? await readTvRecord() : flow.apps.record;
     if (!flow.open) return;
-    set({ read: { state: "done", error: null, enabled, disabled, stock } });
+    set({ read: { state: "done", error: null, enabled, disabled, stock }, apps: { ...flow.apps, record } });
     if (flow.continuing) continueFromAllow();
   } catch {
     if (!flow.open) return;
@@ -745,18 +908,38 @@ async function loadRecord() {
   }
 }
 
+/** "Try again" after a reading that failed: over a new connection when the last one is gone (it closes while the phone sleeps). */
+async function readAgain() {
+  if (flow.continuing) return;
+  set({ continuing: true });
+  const alive = await connectionAlive();
+  if (!flow.open || flow.read.state !== "failed") return;
+  set({ continuing: false });
+  if (alive) {
+    if (flow.mode === "backup") return readForBackup();
+    set({ continuing: true });
+    return readTv();
+  }
+  set({ conn: { state: "idle", error: null, props: flow.conn.props }, read: initial().read });
+  if (flow.step === "allow") startConnect();
+  else go("devmode");
+}
+
 export function continueFromAllow() {
   if (flow.conn.state !== "connected") return;
   if (flow.mode === "trial") return go(flow.trial.next === "remove" ? "removing" : "trying");
   if (flow.mode === "undo") return go("undoing");
   if (flow.mode === "switch") return go("switching");
+  if (flow.mode === "update") return go("updating");
+  if (flow.read.state === "failed") return readAgain();
   if (flow.mode === "backup") return readForBackup();
-  if (flow.read.state === "failed" || flow.read.state === "idle") {
+  if (flow.read.state === "idle") {
     set({ continuing: true });
     return readTv();
   }
   if (flow.read.state !== "done") return set({ continuing: true });
   set({ continuing: false });
+  if (flow.mode === "apps") return go("choose");
   const qs = questionsOf(flow);
   if (!qs.length) return go("plan");
   const first = qs.findIndex((q) => !flow.answers[q.id]);
@@ -842,7 +1025,7 @@ async function runInstall() {
   const stock = flow.read.stock ?? flow.record?.stock ?? null;
   set({ token, run: freshRun(), runStarted: Date.now(), runError: null, pushed: 0, adopted: false, disableCount: plan.disable.length });
   const texts: [string, string][] = [
-    ["plan.txt", `home=1\nlive=1\nstock=${stock ?? ""}\n`],
+    ["plan.txt", `home=1\nlive=${worldNow().phone.liveTv ? 1 : 0}\nstock=${stock ?? ""}\n`],
     ["disable.txt", plan.disable.map((p) => `${p}\n`).join("")],
     ["name.txt", ""],
     ["token.txt", `${token}\n`],
@@ -852,7 +1035,7 @@ async function runInstall() {
   try {
     await setupTv.shell(`mkdir -p ${TV_DIR}`);
     const jobs = [
-      ...ASSETS.map((a) => () => setupTv.pushAsset(a, `${TV_DIR}/${a}`)),
+      ...assetsNow().map((a) => () => setupTv.pushAsset(a, `${TV_DIR}/${a}`)),
       ...texts.map(([file, text]) => () => setupTv.pushText(text, `${TV_DIR}/${file}`)),
     ];
     for (let i = 0; i < jobs.length; i++) {
@@ -902,8 +1085,11 @@ async function runInstall() {
   // A trial of this TV becomes this setup: nothing to offer about it any more.
   forgetTrial(tv.address);
   // On by itself when every step went well; a step with trouble waits for Continue, so it is read.
-  const trouble = installRows(flow.run, flow.disableCount).some((r) => r.state === "fail");
+  const older = !!olderAndroid(flow);
+  const trouble = installRows(flow.run, flow.disableCount, true, !older).some((r) => r.state === "fail");
   if (!trouble) moveOnTimer = window.setTimeout(() => flow.step === "installing" && go("you"), 1400);
+  // No door opens there: the phone stays with what it is connected to, this TV through Google's own remote perhaps.
+  if (older) return;
   // This phone becomes the TV's remote meanwhile (Flutter tries the door for 30 s while Orbit Home starts); if it
   // does not, Open the remote asks once more.
   adopting = setupTv
@@ -949,16 +1135,16 @@ export function setName(name: string) {
   set({ name: name.replace(/[\r\n]+/g, " ").slice(0, NAME_MAX), nameError: null });
 }
 
-export async function signIn() {
+export async function signIn(way: SignInWay = "google") {
   if (flow.signingIn) return;
-  set({ signingIn: true, signInError: null });
+  set({ signingIn: way, signInError: null });
   try {
-    setAccount(await cloud.signIn());
+    setAccount(await cloud.signIn(way));
     haptic("success");
   } catch (e) {
-    set({ signInError: (e as Error).message || t("Google sign-in did not finish.") });
+    set({ signInError: (e as Error).message || signInFailed(way) });
   } finally {
-    set({ signingIn: false });
+    set({ signingIn: null });
   }
 }
 
@@ -1008,7 +1194,7 @@ export async function openRemote() {
   set({ closing: true });
   const tv = flow.tv;
   const adopted = flow.adopted || (adopting ? await adopting : false);
-  if (!adopted && tv && flow.token) {
+  if (!adopted && tv && flow.token && !olderAndroid(flow)) {
     await setupTv.adopt({ address: tv.address, port: DOOR_PORT, token: flow.token, name: tv.name }).catch(() => {});
   }
   await shutTheDoor();
@@ -1090,12 +1276,16 @@ export async function finishUndo() {
   if (ok) await shutTheDoor();
   else await setupTv.close().catch(() => {});
   // Orbit Home came off this TV: the remote has nothing to talk to there any more.
-  const removedHome = ok && mergeUndo(flow.record?.undo, flow.fromBackup?.undo).some((l) => /^uninstall /.test(l) && ORBIT_HOMES.has(l.slice(10).trim()));
+  const removedHome =
+    ok &&
+    (mergeUndo(flow.record?.undo, flow.fromBackup?.undo).some((l) => /^uninstall /.test(l) && ORBIT_HOMES.has(l.slice(10).trim())) ||
+      // A phone without a record: the TV's own said it, and orbit-undo.sh logs what it takes off.
+      flow.run.log.some((l) => ORBIT_HOMES.has(/^removed (\S+)/.exec(l.trim())?.[1] ?? "")));
   const tv = flow.tv;
   closeSetup();
   if (removedHome && tv) {
     const status = await bridge.call<{ tv?: TvRef | null }>("status").catch(() => null);
-    if (status?.tv?.address === tv.address) bridge.call("forget").catch(() => {});
+    if (status?.tv?.address === tv.address && isOrbit(status.tv)) bridge.call("forget").catch(() => {});
   }
 }
 
@@ -1110,10 +1300,12 @@ async function readTvRecord(): Promise<string[]> {
   return mergeUndo(out.split("\n").filter((l) => RECORD_LINE.test(l.replace(/\r/g, ""))));
 }
 
-/** The step bar of Find, Developer mode and Allow: "2 of 7" in setup; "1 of 2" for the rest, "1 of 3" with Find. */
+/** The step bar of Find, Developer mode and Allow: "2 of 7" in setup; "1 of 2" for most others, "1 of 3" with Find. */
 export function stepCount(f: Pick<Flow, "mode" | "viaFind" | "fromBackup">, screen: "find" | "devmode" | "allow"): { step: number; total: number } {
   if (f.mode === "install") return { step: screen === "find" ? 1 : screen === "devmode" ? 2 : 3, total: 7 };
   if (f.mode === "trial") return { step: screen === "find" ? 1 : screen === "devmode" ? 2 : 3, total: 4 };
+  // The third is the list of apps itself.
+  if (f.mode === "apps") return { step: screen === "allow" ? 2 : 1, total: 3 };
   const order = f.viaFind || f.fromBackup || screen === "find" ? ["find", "devmode", "allow"] : ["devmode", "allow"];
   return { step: order.indexOf(screen) + 1, total: order.length };
 }
@@ -1179,6 +1371,156 @@ export function switchAgain() {
 }
 
 export async function finishSwitch() {
+  if (flow.closing) return;
+  set({ closing: true });
+  if (runWentWell(flow.run) && !flow.runError) await shutTheDoor();
+  else await setupTv.close().catch(() => {});
+  closeSetup();
+}
+
+// ---- the apps of a TV that is set up (Settings › Look after the TV) ----
+
+const appsOf = (f: Flow) =>
+  appsOnTv({ catalog, enabled: f.read.enabled, disabled: f.read.disabled, undo: mergeUndo(f.apps.record, knownUndo(f)), model: f.conn.props?.model });
+
+export function useTvApps(f: Flow): TvAppGroup[] {
+  return useMemo(() => appsOf(f), [f.read.enabled, f.read.disabled, f.apps.record, f.record, f.conn.props?.model]);
+}
+
+/** "Choose the apps": over the open connection, or Developer mode and Allow first. */
+export function chooseApps() {
+  haptic("medium");
+  if (flow.conn.state === "connected") continueFromAllow();
+  else go("devmode");
+}
+
+export function setTvApp(pkg: string, on: boolean) {
+  haptic("tick");
+  set({ apps: { ...flow.apps, wanted: wantApp(flow.apps.wanted, pairsOf(catalog, flow.conn.props?.model), pkg, on) } });
+}
+
+export function changeApps() {
+  const { off, on } = appChanges(appsOf(flow), flow.apps.wanted);
+  if (!off.length && !on.length) return;
+  haptic("medium");
+  go("changing");
+}
+
+async function runApps() {
+  if (running) return;
+  running = true;
+  const { off, on } = appChanges(appsOf(flow), flow.apps.wanted);
+  set({ run: freshRun(), runStarted: Date.now(), runError: null, pushed: 0, disableCount: off.length, apps: { ...flow.apps, off: off.length, on: on.length } });
+  const stop = listenLines();
+  // The script turns on only what the TV's own record names, and Undo reads the same one: this phone's copy fills in
+  // what the TV has lost of it.
+  const lines = mergeUndo(flow.apps.record, knownUndo(flow));
+  const text = (list: string[]) => list.map((l) => `${l}\n`).join("");
+  try {
+    await setupTv.shell(`mkdir -p ${TV_DIR}`);
+    await setupTv.pushAsset("orbit-setup.sh", `${TV_DIR}/orbit-setup.sh`);
+    set({ pushed: 0.5 });
+    if (lines.length > flow.apps.record.length) await setupTv.pushText(text(lines), `${TV_DIR}/undo.txt`);
+    await setupTv.pushText(text(off), `${TV_DIR}/off.txt`);
+    await setupTv.pushText(text(on), `${TV_DIR}/on.txt`);
+    set({ pushed: 1 });
+    const { exit } = await setupTv.run(`sh ${TV_DIR}/orbit-setup.sh apps`);
+    if (flow.run.exit === null && typeof exit === "number") set({ run: { ...flow.run, exit } });
+  } catch (e) {
+    set({ runError: (e as Error).message || t("The connection to the TV closed.") });
+  } finally {
+    stop();
+    running = false;
+  }
+  if (!flow.open) return;
+  const tv = flow.tv;
+  if (tv && flow.run.undo.length) {
+    const undo = mergeUndo(lines, flow.run.undo);
+    const known = flow.record && !flow.record.undone ? flow.record : null;
+    const record: SetupRecord = known
+      ? { ...known, undo, disabled: disabledByRecord(undo) }
+      : { address: tv.address, name: tv.name, model: flow.conn.props?.model ?? null, at: Date.now(), token: "", undo, disabled: disabledByRecord(undo), props: flow.conn.props };
+    set({ record });
+    setupTv.saveRecord(tv.address, record).catch(() => {});
+  }
+  // How the TV is now, as the TV itself says it: "Change more" starts from there.
+  if (!flow.runError) await readTv();
+  if (!flow.open) return;
+  set({ apps: { ...flow.apps, wanted: {} } });
+  haptic(!flow.runError && runWentWell(flow.run) ? "success" : "error");
+  go("changed");
+}
+
+/** From the result: back to the list, or through Allow again when the connection went. */
+export function changeMoreApps() {
+  haptic("light");
+  if (flow.runError || flow.conn.state !== "connected") {
+    set({ conn: { ...flow.conn, state: "idle" }, runError: null });
+    go("devmode", -1);
+    return;
+  }
+  go("choose", -1);
+}
+
+export async function finishApps() {
+  if (flow.closing) return;
+  set({ closing: true });
+  if (!flow.runError) await shutTheDoor();
+  else await setupTv.close().catch(() => {});
+  closeSetup();
+}
+
+// ---- a newer Orbit for a TV that is set up (Settings › Update Orbit on this TV) ----
+
+/** The TV runs an older Orbit Home than this app brings. One from before 3.6 does not say which it is. */
+export const tvIsOlder = (state: { build?: number } | null | undefined) => !!state && (state.build ?? 0) < TV_BUILD;
+
+/** Who brings an older TV the new Orbit Home: this phone, or the TV's own app store where it came from there. */
+export const updateFrom = (state: { build?: number; store?: boolean } | null | undefined): "phone" | "store" | null =>
+  !tvIsOlder(state) ? null : state?.store ? "store" : "phone";
+
+export function startUpdate() {
+  haptic("medium");
+  if (flow.conn.state === "connected") go("updating");
+  else go("devmode");
+}
+
+async function runUpdate() {
+  if (running) return;
+  running = true;
+  set({ run: freshRun(), runStarted: Date.now(), runError: null, pushed: 0 });
+  const stop = listenLines();
+  try {
+    await setupTv.shell(`mkdir -p ${TV_DIR}`);
+    const assets = assetsNow().filter((a) => a !== "orbit-undo.sh");
+    for (let i = 0; i < assets.length; i++) {
+      await setupTv.pushAsset(assets[i], `${TV_DIR}/${assets[i]}`);
+      set({ pushed: (i + 1) / assets.length });
+    }
+    const { exit } = await setupTv.run(`sh ${TV_DIR}/orbit-setup.sh update`);
+    if (flow.run.exit === null && typeof exit === "number") set({ run: { ...flow.run, exit } });
+  } catch (e) {
+    set({ runError: (e as Error).message || t("The connection to the TV closed.") });
+  } finally {
+    stop();
+    running = false;
+  }
+  if (!flow.open) return;
+  haptic(!flow.runError && runWentWell(flow.run) ? "success" : "error");
+  go("updated");
+}
+
+export function updateAgain() {
+  haptic("medium");
+  if (flow.runError || flow.conn.state !== "connected") {
+    set({ conn: { ...flow.conn, state: "idle" }, runError: null });
+    go("devmode", -1);
+    return;
+  }
+  go("updating");
+}
+
+export async function finishUpdate() {
   if (flow.closing) return;
   set({ closing: true });
   if (runWentWell(flow.run) && !flow.runError) await shutTheDoor();
@@ -1276,8 +1618,9 @@ async function readForBackup() {
 /** "Read the TV": Developer mode and Allow, then the reading (or straight to it while the connection is open). */
 export function readTvForBackup() {
   haptic("medium");
-  if (flow.conn.state === "connected") readForBackup();
-  else go("devmode");
+  if (flow.conn.state !== "connected") go("devmode");
+  else if (flow.read.state === "failed") readAgain();
+  else readForBackup();
 }
 
 function driveTrouble(e: unknown): DriveTrouble {
@@ -1311,9 +1654,9 @@ export async function saveBackup() {
   }
 }
 
-/** No Google account yet: Google's sign-in first, then the backup. */
-export async function signInAndSave() {
-  await signIn();
+/** No account yet: Apple's or Google's sign-in first, then the backup (Google's sheet then asks for a Drive). */
+export async function signInAndSave(way: SignInWay = "google") {
+  await signIn(way);
   if (!flow.signInError) await saveBackup();
 }
 
@@ -1339,9 +1682,9 @@ export async function loadBackups() {
   }
 }
 
-/** Settings › Backups before Google sign-in: Google's sign-in, then the list. */
-export async function signInAndList() {
-  await signIn();
+/** Settings › Backups before signing in: Apple's or Google's sign-in, then the list. */
+export async function signInAndList(way: SignInWay = "google") {
+  await signIn(way);
   if (!flow.signInError) await loadBackups();
 }
 

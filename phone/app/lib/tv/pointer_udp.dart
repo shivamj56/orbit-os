@@ -72,11 +72,10 @@ class PointerSender {
     final seq = _seq;
     _seq = (_seq + 1) & PointerDatagram.seqMask;
     final line = PointerDatagram.encode(token: token, seq: seq, kind: kind, dx: dx, dy: dy);
-    try {
-      socket.send(ascii.encode(line), target, port);
-    } on SocketException catch (e) {
-      // The network changed under the socket: the next datagram gets a new one.
-      debugPrint('orbit: pointer datagram not sent: $e');
+    // The network changed under the socket: the next datagram gets a new one. Dart does not throw here: it says 0 bytes, and
+    // the socket sends nothing ever after.
+    if (socket.send(ascii.encode(line), target, port) <= 0) {
+      debugPrint('orbit: pointer datagram not sent');
       _drop(socket);
     }
   }

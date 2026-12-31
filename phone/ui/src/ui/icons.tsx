@@ -42,6 +42,92 @@ export const Recents = (p: P) => (
     <path d="M20 10.5v6" opacity=".55" />
   </Svg>
 );
+/** A cricket bat, and the ball. */
+export const Bat = (p: P) => (
+  <Svg {...p}>
+    <path d="M14.6 9.4l3.9-3.9a1.5 1.5 0 0 1 2.1 0 1.5 1.5 0 0 1 0 2.1l-3.9 3.9" transform="translate(-.6 -.6)" />
+    <path d="M12.7 7.9l3.6 3.6-6.6 6.9a2.2 2.2 0 0 1-3.1.05l-.95-.95a2.2 2.2 0 0 1 .05-3.1z" />
+    <circle cx="18.4" cy="17.6" r="2.1" />
+  </Svg>
+);
+/** A brush and its stroke. */
+export const Brush = (p: P) => (
+  <Svg {...p}>
+    <path d="M19.4 4.6a1.6 1.6 0 0 0-2.3 0L9.3 12.4l2.3 2.3 7.8-7.8a1.6 1.6 0 0 0 0-2.3z" />
+    <path d="M8.2 13.6c-2.2 0-3.4 1.4-3.5 3.4-.05 1-.6 1.9-1.4 2.4 1 .7 2.5.9 3.9.7 2.2-.3 3.5-1.9 3.4-4a2.5 2.5 0 0 0-2.4-2.5z" />
+  </Svg>
+);
+/** A picture: a sun over hills, in its frame. */
+export const Photo = (p: P) => (
+  <Svg {...p}>
+    <rect x="3.5" y="5" width="17" height="14" rx="3" />
+    <circle cx="8.6" cy="9.8" r="1.5" />
+    <path d="M4 16.4l4.4-3.9 3.2 2.7 4-4.4 4.6 4.6" />
+  </Svg>
+);
+export const Sun = (p: P) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="3.6" />
+    <path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6L18 18M6 18l1.4-1.4M16.6 7.4L18 6" />
+  </Svg>
+);
+export const Moon = (p: P) => (
+  <Svg {...p}>
+    <path d="M19.5 14.2A8 8 0 0 1 9.8 4.5a8 8 0 1 0 9.7 9.7z" />
+  </Svg>
+);
+/** How full, and how much is left: a dial with its needle. */
+export const Gauge = (p: P) => (
+  <Svg {...p}>
+    <path d="M5.2 18a8.8 8.8 0 1 1 13.6 0" />
+    <path d="M12 13.2l3.4-4.4" />
+    <circle cx="12" cy="13.6" r="1.4" />
+  </Svg>
+);
+/** Someone's words on their way: a bubble with two lines in it. */
+export const Message = (p: P) => (
+  <Svg {...p}>
+    <path d="M6.5 4.5h11a3 3 0 0 1 3 3v5.6a3 3 0 0 1-3 3h-5l-4.4 3.6v-3.6H6.5a3 3 0 0 1-3-3V7.5a3 3 0 0 1 3-3z" />
+    <path d="M8 9h8M8 12.2h5" />
+  </Svg>
+);
+/** A plug on its cable: something connected to one of the TV's sockets. */
+export const Input = (p: P) => (
+  <Svg {...p}>
+    <path d="M7 4.5h10a1 1 0 0 1 1 1v4.2a2 2 0 0 1-.6 1.4l-1.9 1.9H8.5l-1.9-1.9A2 2 0 0 1 6 9.7V5.5a1 1 0 0 1 1-1z" />
+    <path d="M9.5 7.5h5" />
+    <path d="M12 13v3.2a3 3 0 0 0 3 3h3" />
+  </Svg>
+);
+/** The TV with its picture off and its sound going on. */
+export const ScreenOff = (p: P) => (
+  <Svg {...p}>
+    <path d="M9 17.5H5.4A1.9 1.9 0 0 1 3.5 15.6V7.4c0-1.05.85-1.9 1.9-1.9h13.2c1.05 0 1.9.85 1.9 1.9v3" />
+    <path d="M7 20.5h3" />
+    <path d="m4 3.5 9 9" />
+    <path d="M15.5 19.3v-5.3l4.5-1v5" />
+    <circle cx="14" cy="19.3" r="1.5" />
+    <circle cx="18.5" cy="18" r="1.5" />
+  </Svg>
+);
+/** The notification panel pulled down, with Orbit's button lit in it. */
+export const Panel = (p: P) => (
+  <Svg {...p}>
+    <rect x="4.5" y="3" width="15" height="18" rx="3" />
+    <path d="M4.5 13.5h15" />
+    <circle cx="9" cy="8.2" r="1.9" fill="currentColor" />
+    <path d="M13.5 7h2.6M13.5 9.4h1.6" />
+    <path d="M10.4 17.3h3.2" />
+  </Svg>
+);
+/** The phone's home screen with a wide widget on it. */
+export const Widget = (p: P) => (
+  <Svg {...p}>
+    <rect x="4.5" y="3" width="15" height="18" rx="3" />
+    <rect x="7.4" y="6.4" width="9.2" height="4.4" rx="1.6" fill="currentColor" fillOpacity=".22" />
+    <path d="M8 15h.01M12 15h.01M16 15h.01M8 18h.01M12 18h.01M16 18h.01" />
+  </Svg>
+);
 /** The TV's own menu (Samsung's Menu, LG's settings, Roku's *, Fire TV's ≡): three lines of a list, one shorter. */
 export const Menu = (p: P) => (
   <Svg {...p}>
@@ -168,6 +254,20 @@ export const Tv = (p: P) => (
   <Svg {...p}>
     <rect x="3" y="5" width="18" height="12" rx="2.4" />
     <path d="M8.5 20.5h7" />
+  </Svg>
+);
+/** A TV with a tick on its screen: "is your TV compatible?". */
+export const TvCheck = (p: P) => (
+  <Svg {...p}>
+    <rect x="3" y="5" width="18" height="12" rx="2.4" />
+    <path d="M8.5 20.5h7" />
+    <path d="m9 11 2.2 2.2L15.2 9" />
+  </Svg>
+);
+export const Lock = (p: P) => (
+  <Svg {...p}>
+    <rect x="5.5" y="10.5" width="13" height="9.5" rx="2.6" />
+    <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" />
   </Svg>
 );
 export const Wifi = (p: P) => (

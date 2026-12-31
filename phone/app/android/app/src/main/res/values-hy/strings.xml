@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="quick_widget">Ձայնի ուժգնություն, ձայնի անջատում, նվագարկում և քուն՝ առանց Orbit-ը բացելու</string>
+    <string name="quick_open">Բացել հեռակառավարիչը</string>
+    <string name="quick_choose">Ընտրեք ձեր հեռուստացույցը Orbit-ում</string>
+    <string name="quick_no_tv">Բացեք Orbit-ը՝ հեռուստացույցը կրկին զուգակցելու համար</string>
+    <string name="quick_away">Հեռուստացույցը չի պատասխանում</string>
+    <string name="quick_cannot">Այս հեռուստացույցը դա չի կարող</string>
+    <string name="volume_down">Ձայնը նվազեցնել</string>
+    <string name="mute">Անջատել ձայնը</string>
+    <string name="volume_up">Ձայնը բարձրացնել</string>
+    <string name="play">Նվագարկել կամ դադարեցնել</string>
+    <string name="sleep">Քուն</string>
+</resources>

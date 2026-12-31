@@ -3,9 +3,9 @@
 // TV's own list, and runs a pretend orbit-setup.sh and orbit-undo.sh that say what the real ones say, step by step.
 //
 // In the address bar: ?fresh starts with a TV that has never seen Orbit; ?mock-fail=home (or check, disable, live)
-// makes that step fail; ?mock-connect=refused (or timeout, tls, unreachable) makes the first Allow go that way.
+// makes that step fail; ?store is a TV whose app store has Orbit; ?mock-connect=refused (or timeout, tls, unreachable) makes the first Allow go that way.
 import debloat from "../../../devices/xiaomi-mitv-axfu0/debloat.txt?raw";
-import type { Message, SetupProps, SetupRecord, Status } from "./bridge";
+import type { Message, SetupProps, SetupRecord, SetupTvFound, Status, TvRef } from "./bridge";
 import type { MockEvent } from "./mock";
 
 const ORBIT_HOME = "dev.shiv.orbit.home";
@@ -95,8 +95,21 @@ function load(): PretendTv {
   return setUp();
 }
 
+/** `?street` in a browser: more TVs on the pretend Wi-Fi, one of each kind, as real ones describe themselves. */
+const STREET: { tvs: SetupTvFound[]; others: TvRef[] } = {
+  tvs: [
+    { name: "Bedroom", address: "192.168.1.40", model: "BRAVIA 4K UR2", orbit: false, android: true },
+    { name: "Guest room", address: "192.168.1.44", model: null, orbit: false, android: false },
+  ],
+  others: [
+    { name: "LG OLED55C3PSA", address: "192.168.1.30", port: 3001, kind: "lg", model: "OLED55C3PSA" },
+    { name: "Samsung 7 Series (55)", address: "192.168.1.31", port: 8002, kind: "samsung", model: "QA55Q60TAKXXL" },
+    { name: "Kitchen", address: "192.168.1.32", port: 8060, kind: "roku", model: "65R613", software: "12.5.0", inches: 65 },
+  ],
+};
+
 interface Hooks {
-  tv: { name: string; address: string };
+  tv: TvRef;
   deliver: (m: Message) => void;
   show: (e: MockEvent) => void;
   /** The door takes this token as a paired phone: the mock remote connects. */
@@ -120,6 +133,7 @@ export function createSetupMock(hooks: Hooks): SetupMock {
   let tv = load();
   let connected = false;
   let looks = 0;
+  let doorLooks = 0;
   const files = new Map<string, string>();
   const assets = new Set<string>();
 
@@ -135,6 +149,8 @@ export function createSetupMock(hooks: Hooks): SetupMock {
   const reply = (id: number, data: unknown, ms = 60) => id && later(ms, () => hooks.deliver({ id, ok: true, data }));
   const fail = (id: number, error: string, extra: { status?: number; reason?: string } = {}, ms = 60) =>
     id && later(ms, () => hooks.deliver({ id, ok: false, error, ...extra }));
+  /** `?make=lg` and the like: a TV Orbit OS cannot go on (Android TV is the one other make it can). */
+  const remoteOnly = !!hooks.tv.kind && hooks.tv.kind !== "orbit" && hooks.tv.kind !== "androidtv";
   const orbitOn = () => tv.installed.includes(ORBIT_HOME) && !tv.disabled.includes(ORBIT_HOME) && !tv.trial;
   const enabled = () => tv.installed.filter((p) => !tv.disabled.includes(p));
   const text = (path: string) => files.get(`${DIR}/${path}`) ?? "";
@@ -170,6 +186,42 @@ export function createSetupMock(hooks: Hooks): SetupMock {
       });
     };
     next();
+  };
+
+  // ---- the pretend orbit-setup.sh update ----
+
+  const update = (): { lines: Line[]; code: () => number } => ({
+    lines: [
+      ["@orbit step check start", 200], ["@orbit step check ok", 400], ["@orbit progress 5", 20],
+      ["@orbit step home start", 100], ["@orbit step home ok", 2200], ["@orbit progress 50", 20],
+      ["@orbit step helper start", 100], ["@orbit step helper ok", 1100], ["@orbit progress 70", 20],
+      ["@orbit step live start", 100], ["@orbit step live ok", 1200], ["@orbit progress 100", 20], ["@orbit done ok", 60],
+    ].map(([line, wait]) => ({ line: line as string, wait: wait as number })),
+    code: () => 0,
+  });
+
+  // ---- the pretend orbit-setup.sh apps ----
+
+  const apps = (): { lines: Line[]; code: () => number } => {
+    const on = names("on.txt");
+    const off = names("off.txt").filter((p) => !CORE.test(p) && !LATE.test(p));
+    const lines: Line[] = tv.undo.map((l) => ({ wait: 5, line: `@orbit undo ${l}` }));
+    const say = (line: string, wait = 60, act?: () => void) => lines.push({ wait, line, act });
+    say("@orbit step enable start", 200);
+    for (const p of on) say(`on ${p}`, 420, () => (tv.disabled = tv.disabled.filter((x) => x !== p)));
+    say(on.length ? `@orbit step enable ok ${on.length} switched on` : "@orbit step enable skip");
+    say("@orbit step disable start", 200);
+    for (const p of off) {
+      say(`off ${p}`, 420, () => {
+        if (!tv.disabled.includes(p)) tv.disabled.push(p);
+        if (!tv.undo.includes(`enable ${p}`)) tv.undo.push(`enable ${p}`);
+      });
+      say(`@orbit undo enable ${p}`, 5);
+    }
+    say(off.length ? "@orbit step disable ok" : "@orbit step disable skip");
+    say("@orbit progress 100");
+    say("@orbit done ok");
+    return { lines, code: () => 0 };
   };
 
   // ---- the pretend orbit-setup.sh install ----
@@ -470,12 +522,33 @@ export function createSetupMock(hooks: Hooks): SetupMock {
 
   const handle = (id: number, op: string, args: Record<string, any>): boolean => {
     switch (op) {
-      case "setupScan":
-        reply(id, { tvs: [{ name: hooks.tv.name, address: hooks.tv.address, model: PROPS.model, orbit: orbitOn() }] }, Math.min(2200, (Number(args.seconds) || 4) * 1000));
+      case "setupScan": {
+        const own = { name: hooks.tv.name, address: hooks.tv.address, model: PROPS.model, orbit: orbitOn(), android: true };
+        const street = params.has("street");
+        reply(
+          id,
+          {
+            tvs: params.has("notv") ? [] : [...(remoteOnly ? [] : [own]), ...(street ? STREET.tvs : [])],
+            others: params.has("notv") ? [] : [...(remoteOnly ? [hooks.tv] : []), ...(street ? STREET.others : [])],
+          },
+          Math.min(2200, (Number(args.seconds) || 4) * 1000),
+        );
+        return true;
+      }
+      case "setupMake":
+        reply(id, { other: remoteOnly && args.address === hooks.tv.address ? hooks.tv : null }, 600);
+        return true;
+      case "storeHasOrbit":
+        reply(id, { there: params.has("store") }, 400);
         return true;
       case "setupProbe":
         if (args.address !== hooks.tv.address) {
           reply(id, { open: false }, 1500);
+          return true;
+        }
+        // Orbit's own door (?store): the person at the TV has installed Orbit and switched its helper on by the fourth look.
+        if (args.port === 8090) {
+          reply(id, { open: orbitOn() || (params.has("store") && ++doorLooks >= 4) }, 120);
           return true;
         }
         // The person at the TV turns USB debugging on while the phone looks: on the third look it is on.
@@ -563,6 +636,10 @@ export function createSetupMock(hooks: Hooks): SetupMock {
         const cmd = String(args.cmd ?? "");
         const job = cmd.endsWith("orbit-setup.sh install")
           ? install()
+          : cmd.endsWith("orbit-setup.sh apps")
+            ? apps()
+          : cmd.endsWith("orbit-setup.sh update")
+            ? update()
           : cmd.endsWith("orbit-setup.sh name")
             ? name()
             : cmd.endsWith("orbit-undo.sh")

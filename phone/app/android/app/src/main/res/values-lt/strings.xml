@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="quick_widget">Garsumas, nutildymas, leidimas ir miego laikmatis neatidarant Orbit</string>
+    <string name="quick_open">Atidaryti pultelį</string>
+    <string name="quick_choose">Pasirinkite savo televizorių programoje Orbit</string>
+    <string name="quick_no_tv">Atidarykite Orbit, kad vėl susietumėte televizorių</string>
+    <string name="quick_away">Televizorius neatsako</string>
+    <string name="quick_cannot">Šis televizorius to negali</string>
+    <string name="volume_down">Sumažinti garsumą</string>
+    <string name="mute">Nutildyti</string>
+    <string name="volume_up">Padidinti garsumą</string>
+    <string name="play">Leisti arba pristabdyti</string>
+    <string name="sleep">Miegas</string>
+</resources>

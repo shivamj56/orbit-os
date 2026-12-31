@@ -4,6 +4,7 @@ import { catalog, type Catalog } from "./catalog";
 import {
   buildPlan,
   choicesOf,
+  comesOff,
   disabledByRecord,
   isCore,
   isSwitchable,
@@ -316,5 +317,13 @@ describe("the undo record", () => {
 
   it("names what setup switched off", () => {
     expect(disabledByRecord(["home x/.H", "enable com.a", "uninstall com.gathin.tvhome", "enable com.b"])).toEqual(["com.a", "com.b"]);
+  });
+
+  it("says which of Orbit's own apps come off again", () => {
+    expect(comesOff(["home x/.H", "uninstall dev.shiv.orbit.home", "uninstall dev.shiv.orbit.live"])).toEqual({ home: true, live: true });
+    expect(comesOff(["uninstall com.gathin.tvhome"])).toEqual({ home: true, live: false });
+    // Orbit Home came from the TV's app store: setup only brought Orbit Live TV.
+    expect(comesOff(["home x/.H", "enable com.a", "uninstall dev.shiv.orbit.live"])).toEqual({ home: false, live: true });
+    expect(comesOff(["home x/.H"])).toEqual({ home: false, live: false });
   });
 });

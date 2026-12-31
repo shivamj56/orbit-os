@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="quick_widget">Lydstyrke, lyd fra, afspil og dvale uden at åbne Orbit</string>
+    <string name="quick_open">Åbn fjernbetjeningen</string>
+    <string name="quick_choose">Vælg dit tv i Orbit</string>
+    <string name="quick_no_tv">Åbn Orbit for at parre tv\'et igen</string>
+    <string name="quick_away">Tv\'et svarer ikke</string>
+    <string name="quick_cannot">Det kan dette tv ikke</string>
+    <string name="volume_down">Lydstyrke ned</string>
+    <string name="mute">Slå lyden fra</string>
+    <string name="volume_up">Lydstyrke op</string>
+    <string name="play">Afspil eller pause</string>
+    <string name="sleep">Dvale</string>
+</resources>

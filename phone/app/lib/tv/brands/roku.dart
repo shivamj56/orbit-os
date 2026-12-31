@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../links.dart';
 import 'brand.dart';
 
 /// A Roku at [address]. Volume and power keys work on a Roku TV ([isTv]), and on a streaming player that says it was
@@ -31,6 +32,10 @@ class RokuTv extends BrandTv {
 
   static const String _cannot = 'This Roku cannot do that.';
   static const String _failed = 'The Roku did not accept that.';
+  static const String _onlyYouTube = 'A Roku opens only YouTube links from a phone.';
+
+  /// YouTube on every Roku (Home Assistant's Roku page lists it, with "live" as the kind its videos open as).
+  static const String _youTube = '837';
 
   /// Roku's key names (ECP `keypress`), for the keys every Roku has.
   static const Map<String, String> _keys = {
@@ -115,6 +120,9 @@ class RokuTv extends BrandTv {
     Cap.launch,
     Cap.settings,
     Cap.nowPlaying,
+    Cap.open,
+    Cap.search,
+    if (_isTv) Cap.inputs,
     if (_volumeKeys) ...{Cap.volume, Cap.mute},
     if (_powerKey) Cap.power,
   };
@@ -149,6 +157,27 @@ class RokuTv extends BrandTv {
     if (submit) await _post('/keypress/Enter');
   }
 
+  /// Roku's own search over all its channels, which ECP opens with the words in it.
+  @override
+  Future<Opened> search(String words, {bool youTube = false}) async {
+    final provider = youTube ? '&provider=YouTube' : '';
+    await _post('/search/browse?keyword=${Uri.encodeQueryComponent(words)}$provider');
+    return Opened.link;
+  }
+
+  /// A Roku TV's inputs are in its list of apps, as type `tvin`, and open like one.
+  @override
+  Future<List<TvInput>> inputs() async {
+    final body = utf8.decode((await _get('/query/apps')).bytes, allowMalformed: true);
+    return [
+      for (final tag in _appTags(body))
+        if (tag.attrs case {'type': 'tvin', 'id': final String id} when id.isNotEmpty) TvInput(id, tag.text),
+    ];
+  }
+
+  @override
+  Future<void> input(String id) => launch(id);
+
   /// Apps and the Roku's own menus; the TV inputs (HDMI, antenna: type `tvin`) are not apps and stay out. Older Roku
   /// OS lists apps with no type at all (`<app id="12">Netflix</app>`), and those are apps too.
   @override
@@ -167,6 +196,15 @@ class RokuTv extends BrandTv {
 
   @override
   Future<void> launch(String id) => _post('/launch/${Uri.encodeComponent(id)}');
+
+  /// A Roku has no browser: only a YouTube video opens.
+  @override
+  Future<Opened> open(Uri link) async {
+    final video = YouTubeVideo.of(link);
+    if (video == null) throw const BrandError(_onlyYouTube, unsupported: true);
+    await _post('/launch/$_youTube?contentID=${Uri.encodeQueryComponent(video.id)}&mediaType=live');
+    return Opened.youTube;
+  }
 
   @override
   Future<(String, Uint8List)?> icon(String id) async {

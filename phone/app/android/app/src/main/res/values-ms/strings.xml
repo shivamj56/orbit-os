@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="quick_widget">Kelantangan, redam, main dan tidur tanpa membuka Orbit</string>
+    <string name="quick_open">Buka alat kawalan jauh</string>
+    <string name="quick_choose">Pilih TV anda dalam Orbit</string>
+    <string name="quick_no_tv">Buka Orbit untuk menggandingkan TV semula</string>
+    <string name="quick_away">TV tidak menjawab</string>
+    <string name="quick_cannot">TV ini tidak dapat berbuat demikian</string>
+    <string name="volume_down">Perlahankan kelantangan</string>
+    <string name="mute">Redam</string>
+    <string name="volume_up">Kuatkan kelantangan</string>
+    <string name="play">Main atau jeda</string>
+    <string name="sleep">Tidur</string>
+</resources>

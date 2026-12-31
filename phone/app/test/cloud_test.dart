@@ -8,6 +8,7 @@ import 'package:orbit/cloud/google_identity.dart';
 import 'package:orbit/tv/icon_cache.dart';
 import 'package:orbit/tv/models.dart';
 import 'package:orbit/tv/remote.dart';
+import 'package:orbit/tv/tv_link.dart';
 import 'package:orbit/tv/tv_store.dart';
 
 import 'cloud_fakes.dart';
@@ -22,7 +23,9 @@ void main() {
     test('signing in and out; the account JSON follows', () async {
       final rig = CloudRig().started();
       expect(rig.cloud.accountJson(), {
+        'available': true,
         'signedIn': false,
+        'provider': null,
         'email': null,
         'tvLinked': false,
         'tvOnline': false,
@@ -82,7 +85,9 @@ void main() {
       expect(tv.uid, rig.uid);
       expect(rig.db.read('link/12345678'), isNull, reason: 'the TV deleted its code');
       expect(rig.cloud.accountJson(), {
+        'available': true,
         'signedIn': true,
+        'provider': 'google',
         'email': 'owner@gmail.com',
         'tvLinked': true,
         'tvOnline': true,
@@ -304,6 +309,68 @@ void main() {
       tv.close();
     });
 
+    group('a TV is chosen here and goes to sleep:', () {
+      late CloudRig rig;
+      late FakeNsd nsd;
+      late TvLink link;
+      late TvRemote remote;
+      late FakeTvSide linked;
+
+      /// Paired with [wifiTv] called [here], the account linked to a TV called [there], and then no answer on the Wi-Fi.
+      Future<void> asleep({required String here, required String there}) async {
+        rig = CloudRig();
+        nsd = FakeNsd();
+        link = linkFor(wifiTv, nsd: nsd);
+        remote = TvRemote(wifi: link)..attachCloud(rig.account, rig.cloud);
+        addTearDown(remote.dispose);
+        wifiTv.name = here;
+        await link.connect('127.0.0.1', wifiTv.port);
+        await link.askCode();
+        await link.pair(wifiTv.nextCode);
+        linked = await rig.linkedTv();
+        addTearDown(linked.close);
+        rig.db.write('orbit/${rig.uid}/tv/name', there);
+        wifiTv.unreachable = true;
+        await eventually(() => link.status.state == LinkState.offline, what: 'the chosen TV asleep');
+      }
+
+      test('the cloud carries it when it is the one the account is linked to', () async {
+        await asleep(here: 'Family room', there: 'Family room');
+        await eventually(() => remote.onCloud, what: 'on the cloud');
+        expect(remote.status.via, 'cloud');
+        await remote.postJson('/api/key', {'key': 'up'});
+        expect(linked.commands.last['body'], {'key': 'up'});
+      });
+
+      test('never another TV in its place: it stays the one on the page, offline, and no press goes astray', () async {
+        await asleep(here: 'Bedroom', there: 'Family room');
+        await eventually(() => rig.cloud.usable);
+        expect(remote.onCloud, isFalse);
+        expect(remote.isConnected, isFalse);
+        expect(remote.status.state, LinkState.offline);
+        expect(remote.status.tv!.name, 'Bedroom');
+        expect(remote.status.via, 'wifi');
+        await expectLater(remote.postJson('/api/key', {'key': 'volup'}), throwsA(isA<OpError>()));
+        expect(linked.commands, isEmpty);
+      });
+
+      test('no name to go by: carried while this phone knows of no other TV with Orbit OS', () async {
+        await asleep(here: '', there: 'TV');
+        await eventually(() => remote.onCloud, what: 'on the cloud');
+        nsd.tvs = const [FoundTv(name: 'Den', address: '10.0.0.9', named: true)];
+        await remote.discover();
+        expect(remote.onCloud, isFalse);
+        expect(remote.status.state, LinkState.offline);
+      });
+
+      test('two TVs of the same name: not carried either, nobody can tell which one it is', () async {
+        await asleep(here: 'Family room', there: 'Family room');
+        nsd.tvs = const [FoundTv(name: 'Family room', address: '10.0.0.9', named: true)];
+        await remote.discover();
+        expect(remote.onCloud, isFalse);
+      });
+    });
+
     test('signed in and linked, the TV not online: offline via cloud, with a word, and ops say so', () async {
       final rig = CloudRig();
       final link = linkFor(null);
@@ -373,7 +440,9 @@ void main() {
       await eventually(() => rig.cloud.connected);
       await bridge.handle('{"id":5,"op":"linkTv","args":{"code":"1234 5678"}}');
       expect(reply(5)['data'], {
+        'available': true,
         'signedIn': true,
+        'provider': 'google',
         'email': 'owner@gmail.com',
         'tvLinked': true,
         'tvOnline': true,
@@ -421,7 +490,9 @@ void main() {
       final wifiOnlyBridge = bridgeFor(wifiOnly(linkFor(null)));
       await wifiOnlyBridge.handle('{"id":2,"op":"account"}');
       expect(reply(2)['data'], {
+        'available': false,
         'signedIn': false,
+        'provider': null,
         'email': null,
         'tvLinked': false,
         'tvOnline': false,

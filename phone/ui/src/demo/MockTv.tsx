@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
-import { MOCK_APPS, MOCK_CONTROL, MOCK_SETTINGS, type MockEvent } from "../mock";
+import { mockApps, MOCK_CONTROL, MOCK_SETTINGS, type MockEvent } from "../mock";
+import { useWorld } from "../store";
 import { t, tm } from "../i18n";
 
 const spring = { type: "spring", stiffness: 380, damping: 32 } as const;
@@ -115,7 +116,10 @@ export function MockTv({ compact = false }: { compact?: boolean }) {
     return () => window.removeEventListener("orbit-mock", on);
   }, []);
 
-  const tint = MOCK_APPS.find((a) => a.label === app)?.tint ?? ["#2a3350", "#0b0f1c"];
+  // Drawn again once the phone has said what it brings: the iPhone's pretend TV has no Live TV.
+  useWorld();
+  const apps = mockApps();
+  const tint = apps.find((a) => a.label === app)?.tint ?? ["#2a3350", "#0b0f1c"];
   return (
     <div className={`relative w-full ${compact ? "" : "rounded-[22px] bg-[#0b0d12] p-[10px] shadow-[0_40px_120px_-30px_rgba(0,0,0,0.9)] ring-1 ring-white/6"}`}>
       <div className={`relative aspect-video w-full overflow-hidden bg-black ${compact ? "" : "rounded-[12px]"}`} style={{ containerType: "inline-size" }}>
@@ -132,7 +136,7 @@ export function MockTv({ compact = false }: { compact?: boolean }) {
           </div>
         </motion.div>
         <div className="absolute inset-x-0 top-[37%] h-[34%]">
-          {MOCK_APPS.map((a, i) => {
+          {apps.map((a, i) => {
             const d = i - focus;
             if (Math.abs(d) > 4) return null;
             return (
@@ -152,7 +156,7 @@ export function MockTv({ compact = false }: { compact?: boolean }) {
           })}
         </div>
         <div className="absolute inset-x-0 top-[76%] text-center font-display text-white" style={{ fontSize: "2.4cqw" }}>
-          {t(MOCK_APPS[focus]?.label ?? "")}
+          {t(apps[focus]?.label ?? "")}
         </div>
 
         {/* An app in front */}

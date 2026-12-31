@@ -13,6 +13,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../links.dart';
 import 'brand.dart';
 
 /// One thing the code is waiting for from the TV: [test] looks at each decoded message, [done] completes with the
@@ -32,8 +33,11 @@ class SamsungTv extends BrandTv {
     this.port = 8002,
     this.restPort = 8001,
     this.upnpPort = 9197,
+    this.dialPort = 8080,
     this.allowWait = const Duration(seconds: 30),
+    this.promptAfter = const Duration(milliseconds: 700),
     this.timeout = const Duration(seconds: 4),
+    this.ping = const Duration(seconds: 10),
     // A named parameter cannot be private, so the field is set here.
   }) : _secret = secret; // ignore: prefer_initializing_formals
 
@@ -62,11 +66,21 @@ class SamsungTv extends BrandTv {
   /// The UPnP door (volume level).
   final int upnpPort;
 
+  /// The DIAL door of older sets: opening YouTube on a video. Newer ones keep it on [restPort].
+  final int dialPort;
+
   /// How long the person has to press Allow on the TV.
   final Duration allowWait;
 
+  /// The TV does not say that it asks. One that lets the phone in says so at once, so after this long it is asking.
+  final Duration promptAfter;
+
   /// How long one answer from the TV may take.
   final Duration timeout;
+
+  /// How often the TV is asked for a sign of life while the app is on the screen. One that gives none by the next time is
+  /// gone: a TV whose plug or Wi-Fi goes closes nothing, and its connection would look open for a quarter of an hour.
+  final Duration ping;
 
   String? _secret;
   String? _model;
@@ -77,6 +91,12 @@ class SamsungTv extends BrandTv {
   bool _hasLevel = false;
   bool _open = false;
   bool _closedForGood = false;
+  bool _inFront = true;
+
+  /// False for a set that never answered a [ping] in all its connection, though it was there: it is not asked again, or it
+  /// would lose its connection every time.
+  bool _pings = true;
+  final Stopwatch _openFor = Stopwatch();
   bool _pauseNext = true;
 
   WebSocket? _ws;
@@ -122,6 +142,8 @@ class SamsungTv extends BrandTv {
     Cap.launch,
     Cap.power,
     Cap.settings,
+    Cap.open,
+    Cap.source,
     if (_hasLevel) Cap.volumeLevel,
   };
 
@@ -168,7 +190,9 @@ class SamsungTv extends BrandTv {
     );
 
     final hadToken = _secret != null && _secret!.isNotEmpty;
+    final asking = hadToken ? null : Timer(promptAfter, () => onPrompt?.call());
     final answer = await _await(first, allowWait);
+    asking?.cancel();
     final event = answer?['event'];
     if (event != 'ms.channel.connect') {
       final alive = identical(_ws, ws);
@@ -185,7 +209,17 @@ class SamsungTv extends BrandTv {
     final token = data?['token'];
     if (token != null && token.toString().isNotEmpty) _secret = token.toString();
     _open = true;
+    _openFor
+      ..reset()
+      ..start();
+    inFront = _inFront;
     await _probeVolume();
+  }
+
+  @override
+  set inFront(bool on) {
+    _inFront = on;
+    if (_open) _ws?.pingInterval = on && _pings ? ping : null;
   }
 
   /// Device info over REST. Throws [BrandUnreachable] when nothing answers, [BrandError] when it is not a Samsung.
@@ -234,6 +268,8 @@ class SamsungTv extends BrandTv {
   void _onSocketDone(WebSocket ws) {
     if (!identical(_ws, ws)) return; // dropped on purpose, or replaced
     final wasOpen = _open;
+    // goingAway is also what Dart says when no answer to a ping came.
+    if (wasOpen && ws.closeCode == WebSocketStatus.goingAway && _openFor.elapsed < ping * 2.5) _pings = false;
     _ws = null;
     _open = false;
     unawaited(_sub?.cancel());
@@ -317,6 +353,7 @@ class SamsungTv extends BrandTv {
     RemoteKey.home: 'KEY_HOME',
     RemoteKey.settings: 'KEY_MENU',
     RemoteKey.mute: 'KEY_MUTE',
+    RemoteKey.source: 'KEY_SOURCE',
     RemoteKey.volumeUp: 'KEY_VOLUP',
     RemoteKey.volumeDown: 'KEY_VOLDOWN',
     RemoteKey.forward: 'KEY_FF',
@@ -342,6 +379,11 @@ class SamsungTv extends BrandTv {
       final word = _pauseNext ? 'KEY_PAUSE' : 'KEY_PLAY';
       await _sendKey(word);
       _pauseNext = !_pauseNext;
+      return;
+    }
+    if (key == RemoteKey.play || key == RemoteKey.pause) {
+      await _sendKey(key == RemoteKey.play ? 'KEY_PLAY' : 'KEY_PAUSE');
+      _pauseNext = key == RemoteKey.play;
       return;
     }
     final mapped = _keys[key];
@@ -444,6 +486,37 @@ class SamsungTv extends BrandTv {
         'data': {'appId': id, 'action_type': action},
       },
     });
+  }
+
+  /// A video opens through DIAL (the way Netflix and YouTube open TVs' apps from a phone): a POST with `v=<id>`. Some
+  /// sets then wait on the video's page for OK. Any other link opens in the TV's browser, as samsungtvws does it.
+  @override
+  Future<Opened> open(Uri link) async {
+    final video = YouTubeVideo.of(link);
+    if (video != null) {
+      for (final port in {dialPort, restPort}) {
+        try {
+          final (status, _) = await _http(
+            'POST',
+            Uri(scheme: 'http', host: address, port: port, path: '/ws/apps/YouTube'),
+            headers: {'Content-Type': 'text/plain; charset=utf-8'},
+            body: 'v=${video.id}${video.start == null ? '' : '&t=${video.start}'}',
+          );
+          if (status >= 200 && status < 300) return Opened.youTubeWaits;
+        } on BrandUnreachable {
+          // No DIAL on this port: the next one, or the browser below.
+        }
+      }
+    }
+    await _send({
+      'method': 'ms.channel.emit',
+      'params': {
+        'event': 'ed.apps.launch',
+        'to': 'host',
+        'data': {'appId': 'org.tizen.browser', 'action_type': 'NATIVE_LAUNCH', 'metaTag': '${video?.watch ?? link}'},
+      },
+    });
+    return Opened.link;
   }
 
   @override

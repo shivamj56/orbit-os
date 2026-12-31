@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="quick_widget">Orbitを開かずに、音量、ミュート、再生、スリープを操作</string>
+    <string name="quick_open">リモコンを開く</string>
+    <string name="quick_choose">Orbitでテレビを選んでください</string>
+    <string name="quick_no_tv">Orbitを開いてテレビをもう一度ペアリングしてください</string>
+    <string name="quick_away">テレビが応答しません</string>
+    <string name="quick_cannot">このテレビではできません</string>
+    <string name="volume_down">音量を下げる</string>
+    <string name="mute">ミュート</string>
+    <string name="volume_up">音量を上げる</string>
+    <string name="play">再生 / 一時停止</string>
+    <string name="sleep">スリープ</string>
+</resources>

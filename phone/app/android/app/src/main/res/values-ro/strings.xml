@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="quick_widget">Volum, sunet oprit, redare și repaus fără să deschizi Orbit</string>
+    <string name="quick_open">Deschide telecomanda</string>
+    <string name="quick_choose">Alege televizorul în Orbit</string>
+    <string name="quick_no_tv">Deschide Orbit ca să asociezi din nou televizorul</string>
+    <string name="quick_away">Televizorul nu răspunde</string>
+    <string name="quick_cannot">Televizorul acesta nu poate face asta</string>
+    <string name="volume_down">Reduce volumul</string>
+    <string name="mute">Dezactivează sunetul</string>
+    <string name="volume_up">Mărește volumul</string>
+    <string name="play">Redă sau pune pe pauză</string>
+    <string name="sleep">Repaus</string>
+</resources>

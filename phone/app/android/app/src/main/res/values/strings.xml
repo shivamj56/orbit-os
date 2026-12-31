@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="app_name" translatable="false">Orbit</string>
+    <string name="quick_widget">Volume, mute, play and sleep without opening Orbit</string>
+    <string name="quick_open">Open the remote</string>
+    <string name="quick_choose">Choose your TV in Orbit</string>
+    <string name="quick_no_tv">Open Orbit to pair the TV again</string>
+    <string name="quick_away">The TV is not answering</string>
+    <string name="quick_cannot">This TV cannot do that</string>
+    <string name="volume_down">Volume down</string>
+    <string name="mute">Mute</string>
+    <string name="volume_up">Volume up</string>
+    <string name="play">Play or pause</string>
+    <string name="sleep">Sleep</string>
+</resources>

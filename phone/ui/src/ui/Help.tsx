@@ -5,7 +5,7 @@ import type { Dir } from "../globe/Globe";
 import { retryHelp, startHelp, stopHelp, useHelp, type HelpView, type Picture } from "../help";
 import { closeHelp, useWorld } from "../store";
 import * as I from "./icons";
-import { Press, Toast, spring } from "./kit";
+import { noticeMs, Press, Toast, spring } from "./kit";
 import { DirectionTicks, KeyButton, VolumeGroup, volumeKeys } from "./Remote";
 import { t, tm } from "../i18n";
 
@@ -33,7 +33,7 @@ export function Help({ status }: { status: Status }) {
   const say = useCallback((text: string) => {
     setToast(text);
     window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToast(null), 1800);
+    toastTimer.current = window.setTimeout(() => setToast(null), noticeMs(text));
   }, []);
   const fail = useCallback((e: unknown) => {
     haptic("error");
@@ -339,7 +339,7 @@ function DPad({ onKey }: { onKey: (k: Key) => void }) {
       {/* Press is always `relative`: each key sits in its own placed box. */}
       {arrows.map((a) => (
         <div key={a.dir} className={`absolute ${a.spot}`}>
-          <Press label={a.label} onPress={() => step(a.dir)} feel="tick" className="h-full w-full rounded-[20px] text-muted">
+          <Press label={a.label} onPress={() => step(a.dir)} quick feel="tick" className="h-full w-full rounded-[20px] text-muted">
             <I.Chevron dir={a.dir} size={26} />
           </Press>
         </div>
@@ -348,6 +348,7 @@ function DPad({ onKey }: { onKey: (k: Key) => void }) {
         <Press
           label="OK"
           onPress={() => onKey("ok")}
+          quick
           className="h-full w-full rounded-full bg-text text-ink shadow-[0_14px_34px_-12px_rgba(0,0,0,0.9)]"
         >
           <span className="font-display text-[19px] font-medium tracking-[0.02em]">OK</span>

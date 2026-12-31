@@ -1,9 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:nsd/nsd.dart' as nsd;
+
+import '../tv/bonjour.dart';
 
 /// Finding TVs for Orbit Setup: NSD browse of `_androidtvremote2._tcp`, `_googlecast._tcp` and `_orbit._tcp`
 /// together, merged by IPv4 address (phone/SPEC.md, `setupScan`).
@@ -15,10 +16,21 @@ const Map<String, bool> kSetupServiceTypes = {
   '_orbit._tcp': true,
 };
 
-/// One advert seen at an address: its name (TXT `fn` or the service name), its model (TXT `md`), and whether the
-/// advert was `_orbit._tcp`.
+/// Whether a Google Cast advert is of something with a screen: TXT `ca` is a set of flags, and the lowest one is "video
+/// out". A speaker or a soundbar has it clear. An advert that does not say counts as a screen.
+bool castHasScreen(String? ca) => int.tryParse(ca?.trim() ?? '')?.isOdd ?? true;
+
+/// One advert seen at an address: its name (TXT `fn` or the service name), its model (TXT `md`), whether the advert was
+/// `_orbit._tcp`, and whether it shows the TV is an Android TV.
 class ScannedService {
-  const ScannedService({required this.address, this.fn, this.serviceName, this.model, this.orbit = false});
+  const ScannedService({
+    required this.address,
+    this.fn,
+    this.serviceName,
+    this.model,
+    this.orbit = false,
+    this.android = false,
+  });
 
   final String address;
 
@@ -33,9 +45,13 @@ class ScannedService {
 
   /// The advert was on `_orbit._tcp`.
   final bool orbit;
+
+  /// Only an Android TV advertises this (its remote service, or Orbit OS). Google Cast alone proves nothing: other makes
+  /// have it too.
+  final bool android;
 }
 
-/// The TVs merged by address, each `{"name","address","model","orbit"}`, sorted by name then address.
+/// The TVs merged by address, each `{"name","address","model","orbit","android"}`, sorted by name then address.
 List<Map<String, Object?>> mergeScan(Iterable<ScannedService> services) {
   final byAddress = <String, Map<String, Object?>>{};
   for (final s in services) {
@@ -52,6 +68,7 @@ List<Map<String, Object?>> mergeScan(Iterable<ScannedService> services) {
         'address': address,
         'model': model,
         'orbit': s.orbit,
+        'android': s.android,
       };
     } else {
       // A friendly name wins over a bare service name; the first model and any orbit sighting stick.
@@ -63,6 +80,7 @@ List<Map<String, Object?>> mergeScan(Iterable<ScannedService> services) {
       }
       existing['model'] ??= model;
       if (s.orbit) existing['orbit'] = true;
+      if (s.android) existing['android'] = true;
     }
   }
   final list = byAddress.values.map((m) {
@@ -87,8 +105,8 @@ abstract interface class SetupScanner {
   Future<List<ScannedService>> scan(Duration window);
 }
 
-/// [SetupScanner] on Android's NsdManager through package:nsd. Browses the three service types at once; the plugin
-/// holds Wi-Fi's multicast lock while it looks.
+/// [SetupScanner] on Android's NsdManager or the iPhone's Bonjour, through package:nsd. Browses the three service types at
+/// once; on Android the plugin holds Wi-Fi's multicast lock while it looks.
 class PluginSetupScanner implements SetupScanner {
   const PluginSetupScanner();
 
@@ -99,12 +117,14 @@ class PluginSetupScanner implements SetupScanner {
     await Future.wait(
       kSetupServiceTypes.entries.map((entry) async {
         try {
-          final discovery = await nsd.startDiscovery(entry.key, autoResolve: true).timeout(window);
+          final discovery = await browseServices(entry.key).timeout(window);
           discoveries.add(discovery);
           void report(nsd.Service service, nsd.ServiceStatus status) {
             if (status != nsd.ServiceStatus.found) return;
-            final address = _ipv4Of(service);
+            final address = ipv4Of(service);
             if (address == null) return;
+            final cast = entry.key == '_googlecast._tcp';
+            if (cast && !castHasScreen(_txt(service, 'ca'))) return;
             seen.add(
               ScannedService(
                 address: address,
@@ -112,6 +132,7 @@ class PluginSetupScanner implements SetupScanner {
                 serviceName: (service.name ?? '').trim(),
                 model: _txt(service, 'md'),
                 orbit: entry.value,
+                android: !cast,
               ),
             );
           }
@@ -130,15 +151,6 @@ class PluginSetupScanner implements SetupScanner {
       unawaited(nsd.stopDiscovery(discovery).catchError((Object _) {}));
     }
     return seen;
-  }
-
-  static String? _ipv4Of(nsd.Service service) {
-    for (final address in service.addresses ?? const <InternetAddress>[]) {
-      if (address.type == InternetAddressType.IPv4) return address.address;
-    }
-    final host = service.host;
-    if (host != null && InternetAddress.tryParse(host)?.type == InternetAddressType.IPv4) return host;
-    return null;
   }
 
   static String? _txt(nsd.Service service, String key) {

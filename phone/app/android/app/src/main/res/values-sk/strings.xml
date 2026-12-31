@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="quick_widget">Hlasitosť, stlmenie, prehrávanie a uspatie bez otvárania Orbit</string>
+    <string name="quick_open">Otvoriť ovládač</string>
+    <string name="quick_choose">Vyberte televízor v Orbit</string>
+    <string name="quick_no_tv">Otvorte Orbit a televízor znova spárujte</string>
+    <string name="quick_away">Televízor neodpovedá</string>
+    <string name="quick_cannot">Tento televízor to nedokáže</string>
+    <string name="volume_down">Znížiť hlasitosť</string>
+    <string name="mute">Stlmiť</string>
+    <string name="volume_up">Zvýšiť hlasitosť</string>
+    <string name="play">Prehrať alebo pozastaviť</string>
+    <string name="sleep">Spánok</string>
+</resources>

@@ -9,7 +9,7 @@
 import { createElement, Fragment, useSyncExternalStore, type ReactNode } from "react";
 import { ENGLISH, LANGUAGES, READY, languageFor, type Language } from "./languages";
 
-export { LANGUAGES, READY, languageFor, type Language } from "./languages";
+export { ENGLISH, LANGUAGES, READY, languageFor, type Language } from "./languages";
 
 /** A count's forms by the language's plural category ("one", "few", "other"...). */
 export type Forms = Partial<Record<Intl.LDMLPluralRule, string>>;
@@ -43,11 +43,14 @@ function readChoice(): Choice {
   }
 }
 
+/** A browser may break a line after the hyphen of "Wi-Fi": U+2060, which shows as nothing, holds the two halves together. */
+const whole = (text: string) => text.replace(/Wi-Fi/g, "Wi-\u2060Fi");
+
 /** The text in the language on screen. Unknown texts (and English) stay as they are. */
 export function t(text: string, vars?: Vars): string {
   const entry = strings[text];
   const out = typeof entry === "string" && entry ? entry : typeof entry === "object" && entry.other ? entry.other : text;
-  return vars ? fill(out, vars) : out;
+  return whole(vars ? fill(out, vars) : out);
 }
 
 /** A count in the language on screen: {n} is the count, formatted; `other` is the key the translations use. */
@@ -57,7 +60,7 @@ export function tn(n: number, one: string, other: string, vars?: Vars): string {
   if (typeof entry === "object") form = entry[plurals.select(n)] || entry.other || other;
   else if (typeof entry === "string" && entry) form = entry;
   else form = n === 1 ? one : other;
-  return fill(form, { n, ...vars });
+  return whole(fill(form, { n, ...vars }));
 }
 
 /**
@@ -67,16 +70,28 @@ export function tn(n: number, one: string, other: string, vars?: Vars): string {
 export function tm(message: string | null | undefined): string {
   if (!message) return message ?? "";
   const exact = strings[message];
-  if (typeof exact === "string" && exact) return exact;
+  if (typeof exact === "string" && exact) return whole(exact);
   for (const p of (patterns ??= compile(strings))) {
     const m = p.re.exec(message);
     if (!m) continue;
     const vars: Vars = {};
     p.names.forEach((name, i) => (vars[name] = m[i + 1]));
-    return fill(p.text, vars);
+    return whole(fill(p.text, vars));
   }
-  return message;
+  const own = OWN_WORDS.find(([said]) => said.test(message))?.[1];
+  // English keeps the message as it came: it has the TV's name in it.
+  return own && own in strings ? t(own) : whole(message);
 }
+
+/**
+ * Messages that begin with the TV's own name, which no list for the translators has (tools/i18n/extract.cjs takes those that
+ * begin with a capital): another language says them with these texts of the page, without the name.
+ */
+const OWN_WORDS: [RegExp, string][] = [
+  [/ is not answering\. Is it on, and is the phone on the home Wi-Fi\?$/, "Is the TV on, and the phone on the home Wi-Fi?"],
+  [/ is not answering\. Is it on\?$/, "The TV did not answer. Is it on?"],
+  [/ is not online\. Is it on\?$/, "The TV is not online. Is it on?"],
+];
 
 /**
  * Marks a text kept as data and translated where it is shown, t(group.label), so the translation files still list it.
@@ -87,10 +102,23 @@ export const mark = <T extends string>(text: T): T => text;
 /** Items as a list, the language's own way: "A, B, C", or with "and" before the last ("A, B and C"). */
 export function list(items: readonly string[], kind: "plain" | "and" = "plain"): string {
   try {
-    return new Intl.ListFormat(language.code, kind === "and" ? { type: "conjunction" } : { type: "unit", style: "short" }).format(items);
+    return kind === "and" ? new Intl.ListFormat(language.code, { type: "conjunction" }).format(items) : items.join(comma());
   } catch {
     return items.join(", ");
   }
+}
+
+/**
+ * What stands between the things of a plain list: the language's own comma ("、", "، "). Its lists of measures show it; in some
+ * languages (Russian, Japanese) these have nothing but a space, which would run the names of apps together, and its lists with
+ * "and" have the comma.
+ */
+function comma(): string {
+  for (const how of [{ type: "unit", style: "short" }, { type: "conjunction" }] as const) {
+    const between = new Intl.ListFormat(language.code, how).formatToParts(["A", "B", "C"]).find((part) => part.type === "literal")?.value;
+    if (between?.trim()) return between;
+  }
+  return ", ";
 }
 
 /** The first sentence of a text, in any script ("。" and "।" end sentences too). */
@@ -155,6 +183,9 @@ function fill(text: string, vars: Vars): string {
   });
 }
 
+/** A text finds its message only with this many letters of its own: "{step} of {total}" would take any sentence with an "of". */
+const LETTERS = 12;
+
 interface Pattern {
   re: RegExp;
   names: string[];
@@ -166,6 +197,7 @@ function compile(catalog: Catalog): Pattern[] {
   for (const [key, value] of Object.entries(catalog)) {
     const text = typeof value === "string" ? value : value.other;
     if (!text || !key.includes("{")) continue;
+    if ((key.replace(/\{\w+\}/g, "").match(/\p{L}/gu)?.length ?? 0) < LETTERS) continue;
     const names: string[] = [];
     const source = key
       .split(/(\{\w+\})/)
@@ -176,7 +208,7 @@ function compile(catalog: Catalog): Pattern[] {
         return "(.+?)";
       })
       .join("");
-    // Most fixed words first, so "The TV said: {why}" does not swallow a longer, closer pattern.
+    // Most fixed words first, so a looser pattern does not swallow what a longer, closer one is for.
     out.push({ re: new RegExp(`^${source}$`, "s"), names, text, weight: key.replace(/\{\w+\}/g, "").length });
   }
   return out.sort((a, b) => b.weight - a.weight);
@@ -257,5 +289,6 @@ function subscribe(l: () => void) {
 
 /** The language on screen and the choice behind it; a component that calls this shows the new texts when it changes. */
 export function useLanguage(): { language: Language; choice: Choice } {
-  return useSyncExternalStore(subscribe, () => snapshot);
+  const now = () => snapshot;
+  return useSyncExternalStore(subscribe, now, now);
 }

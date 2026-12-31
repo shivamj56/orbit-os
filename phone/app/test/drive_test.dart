@@ -6,9 +6,12 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+// ignore: depend_on_referenced_packages
+import 'package:google_sign_in_platform_interface/google_sign_in_platform_interface.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:orbit/cloud/drive.dart';
+import 'package:orbit/cloud/google_identity.dart';
 
 /// Hands out "token-1", "token-2"… and remembers which were forgotten. [allowed] false: Drive was never allowed.
 class FakeAuthorizer implements DriveAuthorizer {
@@ -31,6 +34,67 @@ class FakeAuthorizer implements DriveAuthorizer {
 
   @override
   Future<void> forget(String token) async => forgotten.add(token);
+}
+
+/// Google's sign-in as the phone has it: who its quiet way and its account sheet answer for, and whether Drive was allowed.
+class FakeGoogleSignIn extends GoogleSignInPlatform {
+  String? quiet;
+
+  /// The account chosen in the sheet; null: the sheet is closed.
+  String? chosen;
+  bool driveAllowed = true;
+  int sheets = 0;
+  int driveSheets = 0;
+  final List<List<String>> scopeHints = [];
+
+  static AuthenticationResults _as(String email) => AuthenticationResults(
+    user: GoogleSignInUserData(email: email, id: email),
+    authenticationTokens: const AuthenticationTokenData(idToken: 'a.b.c'),
+  );
+
+  @override
+  Future<void> init(InitParameters params) async {}
+
+  @override
+  Future<AuthenticationResults?> attemptLightweightAuthentication(
+    AttemptLightweightAuthenticationParameters params,
+  ) async => quiet == null ? null : _as(quiet!);
+
+  @override
+  bool supportsAuthenticate() => true;
+
+  @override
+  Future<AuthenticationResults> authenticate(AuthenticateParameters params) async {
+    sheets++;
+    scopeHints.add(params.scopeHint);
+    final who = chosen;
+    if (who == null) throw const GoogleSignInException(code: GoogleSignInExceptionCode.canceled);
+    return _as(who);
+  }
+
+  @override
+  bool authorizationRequiresUserInteraction() => false;
+
+  @override
+  Future<ClientAuthorizationTokenData?> clientAuthorizationTokensForScopes(
+    ClientAuthorizationTokensForScopesParameters params,
+  ) async {
+    if (driveAllowed) return const ClientAuthorizationTokenData(accessToken: 'drive-token');
+    if (!params.request.promptIfUnauthorized) return null;
+    driveSheets++;
+    throw const GoogleSignInException(code: GoogleSignInExceptionCode.canceled);
+  }
+
+  @override
+  Future<ServerAuthorizationTokenData?> serverAuthorizationTokensForScopes(
+    ServerAuthorizationTokensForScopesParameters params,
+  ) async => null;
+
+  @override
+  Future<void> signOut(SignOutParams params) async {}
+
+  @override
+  Future<void> disconnect(DisconnectParams params) async {}
 }
 
 const String email = 'owner@gmail.com';
@@ -281,12 +345,71 @@ void main() {
       });
       expect(await drive.deleteAll(email), 2);
       expect(requests.map((r) => '${r.method} ${r.url.pathSegments.last}'), ['GET files', 'DELETE aaaaaaaa1', 'DELETE bbbbbbbb2']);
-      expect(auth.prompts.every((p) => p == false), isTrue, reason: 'no Google sheet while deleting the account');
+      expect(auth.prompts.every((p) => p == false), isTrue, reason: 'Drive is not asked for while deleting the account');
 
       auth = FakeAuthorizer()..allowed = false;
       final never = driveWith((r) async => fail('nothing is asked of Drive'));
       expect(await never.deleteAll(email), 0);
       expect(requests, isEmpty);
+    });
+
+    group('deleteAll with Google\'s own sign-in', () {
+      late FakeGoogleSignIn google;
+
+      setUp(() {
+        GoogleSignInPlatform.instance = google = FakeGoogleSignIn();
+        requests = [];
+      });
+
+      /// A run of the app that has not heard from Google yet, and a Drive with one backup in it.
+      DriveBackups fresh() => DriveBackups(
+        authorizer: PluginGoogleIdentity(serverClientId: 'web-client'),
+        client: MockClient((r) async {
+          requests.add(r);
+          if (r.method == 'DELETE') return http.Response('', 204);
+          return json({
+            'files': [
+              {'id': 'aaaaaaaa1', 'size': '1', 'appProperties': {'orbit': 'tv-backup', 'at': '1'}},
+            ],
+          });
+        }),
+      );
+
+      test('Google answers for nobody by itself: its account sheet, never "there are no backups"', () async {
+        google.chosen = email;
+        expect(await fresh().deleteAll(email), 1);
+        expect(requests.map((r) => r.method), ['GET', 'DELETE']);
+        expect(google.sheets, 1);
+        expect(google.scopeHints.single, isEmpty, reason: 'who it is, not Drive');
+
+        google.quiet = email;
+        expect(await fresh().deleteAll(email), 1);
+        expect(google.sheets, 1, reason: 'no sheet when Google knows by itself');
+      });
+
+      test('the sheet closed, or another account chosen: nothing counts as deleted, and it says which account', () async {
+        for (final chosen in [null, 'someone.else@gmail.com']) {
+          google.chosen = chosen;
+          await expectLater(
+            fresh().deleteAll(email),
+            throwsA(
+              isA<DriveError>()
+                  .having((e) => e.reason, 'reason', 'noAccount')
+                  .having((e) => e.message, 'message', startsWith('Choose $email in Google\'s sheet')),
+            ),
+          );
+        }
+        expect(requests, isEmpty);
+      });
+
+      test('Drive was never allowed: none, and Drive is not asked for', () async {
+        google
+          ..quiet = email
+          ..driveAllowed = false;
+        expect(await fresh().deleteAll(email), 0);
+        expect((google.sheets, google.driveSheets), (0, 0));
+        expect(requests, isEmpty);
+      });
     });
   });
 }

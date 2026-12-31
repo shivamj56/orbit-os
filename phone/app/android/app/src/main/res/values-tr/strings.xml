@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="quick_widget">Orbit’i açmadan ses, sessize alma, oynatma ve uyku</string>
+    <string name="quick_open">Uzaktan kumandayı aç</string>
+    <string name="quick_choose">Orbit’te TV’nizi seçin</string>
+    <string name="quick_no_tv">TV’yi yeniden eşlemek için Orbit’i açın</string>
+    <string name="quick_away">TV yanıt vermiyor</string>
+    <string name="quick_cannot">Bu TV bunu yapamıyor</string>
+    <string name="volume_down">Sesi alçalt</string>
+    <string name="mute">Sesi kapat</string>
+    <string name="volume_up">Sesi yükselt</string>
+    <string name="play">Oynat veya duraklat</string>
+    <string name="sleep">Uyku</string>
+</resources>

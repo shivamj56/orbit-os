@@ -44,6 +44,14 @@
       ]
     },
     {
+      "text": "{failed} could not be switched on",
+      "kind": "message",
+      "where": [
+        "setup/orbit-setup.sh",
+        "setup/orbit-undo.sh"
+      ]
+    },
+    {
       "text": "{greeting}, {name}",
       "kind": "text",
       "where": [
@@ -58,10 +66,24 @@
       ]
     },
     {
+      "text": "{h} h {m} min",
+      "kind": "text",
+      "where": [
+        "ui/Kids.tsx"
+      ]
+    },
+    {
       "text": "{h} h ago",
       "kind": "text",
       "where": [
         "ui/Help.tsx"
+      ]
+    },
+    {
+      "text": "{label}: {free} free of {total}",
+      "kind": "spoken",
+      "where": [
+        "ui/Care.tsx"
       ]
     },
     {
@@ -101,11 +123,42 @@
       ]
     },
     {
+      "text": "{n} apps, and the TV's Settings and app store",
+      "one": "{n} app, and the TV's Settings and app store",
+      "kind": "text",
+      "where": [
+        "ui/Kids.tsx"
+      ]
+    },
+    {
       "text": "{n} bytes",
       "one": "{n} byte",
       "kind": "text",
       "where": [
         "setup/backup.ts"
+      ]
+    },
+    {
+      "text": "{n} hours",
+      "one": "{n} hour",
+      "kind": "text",
+      "where": [
+        "ui/Kids.tsx"
+      ]
+    },
+    {
+      "text": "{n} min",
+      "kind": "button",
+      "where": [
+        "ui/Kids.tsx",
+        "ui/Sheets.tsx"
+      ]
+    },
+    {
+      "text": "{n} of 4 digits",
+      "kind": "spoken",
+      "where": [
+        "ui/Kids.tsx"
       ]
     },
     {
@@ -127,6 +180,20 @@
       "kind": "text",
       "where": [
         "ui/setup/Choices.tsx"
+      ]
+    },
+    {
+      "text": "{on} on, {off} switched off. Nothing changes until you press the button.",
+      "kind": "text",
+      "where": [
+        "ui/setup/Apps.tsx"
+      ]
+    },
+    {
+      "text": "{one} against {other}",
+      "kind": "text",
+      "where": [
+        "ui/Cricket.tsx"
       ]
     },
     {
@@ -179,6 +246,20 @@
       ]
     },
     {
+      "text": "{team} won",
+      "kind": "text",
+      "where": [
+        "ui/Cricket.tsx"
+      ]
+    },
+    {
+      "text": "{time} watched today, whoever watched",
+      "kind": "text",
+      "where": [
+        "ui/Kids.tsx"
+      ]
+    },
+    {
       "text": "{tv} answers this phone from anywhere.",
       "kind": "text",
       "where": [
@@ -221,10 +302,32 @@
       ]
     },
     {
+      "text": "{tv} keeps it this way, also after a restart.",
+      "kind": "text",
+      "where": [
+        "ui/setup/Apps.tsx"
+      ]
+    },
+    {
       "text": "{tv}. Nothing has changed on the TV yet.",
       "kind": "text",
       "where": [
-        "ui/setup/Choices.tsx"
+        "ui/setup/Choices.tsx",
+        "ui/setup/Install.tsx"
+      ]
+    },
+    {
+      "text": "+{n} min",
+      "kind": "spoken",
+      "where": [
+        "ui/Kids.tsx"
+      ]
+    },
+    {
+      "text": "<b>{size}</b> free",
+      "kind": "text",
+      "where": [
+        "ui/Care.tsx"
       ]
     },
     {
@@ -232,6 +335,13 @@
       "kind": "text",
       "where": [
         "demo/DemoShell.tsx"
+      ]
+    },
+    {
+      "text": "<b>Install</b> it, then open it",
+      "kind": "text",
+      "where": [
+        "ui/setup/Store.tsx"
       ]
     },
     {
@@ -285,9 +395,18 @@
     },
     {
       "text": "A calm home screen and the ad apps switched off, with one-tap undo.",
+      "kind": "button",
+      "where": [
+        "ui/Compat.tsx",
+        "ui/Sheets.tsx",
+        "ui/setup/Trial.tsx"
+      ]
+    },
+    {
+      "text": "A day from now the PIN goes away by itself, and the limits with it. The TV says so on its lock, so nobody does this in secret.",
       "kind": "text",
       "where": [
-        "ui/Sheets.tsx"
+        "ui/Kids.tsx"
       ]
     },
     {
@@ -305,6 +424,20 @@
       ]
     },
     {
+      "text": "A limit for every day, and quiet at night",
+      "kind": "text",
+      "where": [
+        "ui/Kids.tsx"
+      ]
+    },
+    {
+      "text": "A limit for the whole day, whoever watches",
+      "kind": "text",
+      "where": [
+        "ui/Kids.tsx"
+      ]
+    },
+    {
       "text": "A link",
       "kind": "text",
       "where": [
@@ -312,10 +445,61 @@
       ]
     },
     {
+      "text": "A little quieter, please",
+      "kind": "text",
+      "where": [
+        "ui/Sheets.tsx"
+      ]
+    },
+    {
+      "text": "A name, or nothing",
+      "kind": "field",
+      "where": [
+        "ui/Look.tsx"
+      ]
+    },
+    {
+      "text": "A photo goes from this phone straight to the TV, over your own Wi-Fi. Nobody else gets it.",
+      "kind": "text",
+      "where": [
+        "ui/Look.tsx"
+      ]
+    },
+    {
+      "text": "A picture goes over the home Wi-Fi.",
+      "kind": "message",
+      "where": [
+        "app/lib/bridge/orbit_bridge.dart",
+        "tv/PhonePortal.java"
+      ]
+    },
+    {
+      "text": "A PIN is four digits.",
+      "kind": "message",
+      "where": [
+        "app/lib/bridge/orbit_bridge.dart",
+        "tv/PhoneDesk.java"
+      ]
+    },
+    {
       "text": "A pretend TV. Yours is left alone.",
       "kind": "text",
       "where": [
         "demo/DemoFrame.tsx"
+      ]
+    },
+    {
+      "text": "A Roku opens only YouTube links from a phone.",
+      "kind": "message",
+      "where": [
+        "app/lib/tv/brands/roku.dart"
+      ]
+    },
+    {
+      "text": "A widget with volume, mute, play and sleep. It works on the home Wi-Fi.",
+      "kind": "text",
+      "where": [
+        "ui/Sheets.tsx"
       ]
     },
     {
@@ -377,6 +561,13 @@
       ]
     },
     {
+      "text": "Afghanistan",
+      "kind": "text",
+      "where": [
+        "cricket.ts"
+      ]
+    },
+    {
       "text": "All kept on",
       "kind": "text",
       "where": [
@@ -412,6 +603,13 @@
       "where": [
         "demo/MockTv.tsx",
         "ui/setup/Setup.tsx"
+      ]
+    },
+    {
+      "text": "An app that is off takes no memory and shows no ads. One you miss is back in a moment.",
+      "kind": "text",
+      "where": [
+        "ui/setup/Apps.tsx"
       ]
     },
     {
@@ -480,6 +678,69 @@
       ]
     },
     {
+      "text": "Apple could not show its sign-in here. Try again.",
+      "kind": "message",
+      "where": [
+        "app/lib/cloud/apple_identity.dart"
+      ]
+    },
+    {
+      "text": "Apple could not sign you in. Check that this iPhone is signed in to an Apple Account.",
+      "kind": "message",
+      "where": [
+        "app/lib/cloud/apple_identity.dart"
+      ]
+    },
+    {
+      "text": "Apple did not confirm it is you. Try again.",
+      "kind": "message",
+      "where": [
+        "app/lib/cloud/account.dart"
+      ]
+    },
+    {
+      "text": "Apple did not say who you are. Try again.",
+      "kind": "message",
+      "where": [
+        "app/lib/cloud/apple_identity.dart"
+      ]
+    },
+    {
+      "text": "Apple may ask you to sign in once more, to be sure it is you.",
+      "kind": "text",
+      "where": [
+        "ui/setup/Account.tsx"
+      ]
+    },
+    {
+      "text": "Apple or Google gives Orbit your email, so there is nothing to type. You can also do it later in Settings.",
+      "kind": "text",
+      "where": [
+        "ui/setup/Install.tsx"
+      ]
+    },
+    {
+      "text": "Apple sign-in did not finish.",
+      "kind": "text",
+      "where": [
+        "signin.ts"
+      ]
+    },
+    {
+      "text": "Apple's sign-in is already open.",
+      "kind": "message",
+      "where": [
+        "app/lib/cloud/apple_identity.dart"
+      ]
+    },
+    {
+      "text": "Apple's sign-in was not accepted. Try again.",
+      "kind": "message",
+      "where": [
+        "app/lib/cloud/firebase_backend.dart"
+      ]
+    },
+    {
       "text": "Apps",
       "kind": "spoken",
       "where": [
@@ -504,11 +765,35 @@
       ]
     },
     {
+      "text": "Apps on the TV",
+      "kind": "heading",
+      "where": [
+        "ui/Care.tsx",
+        "ui/setup/Apps.tsx"
+      ]
+    },
+    {
+      "text": "Apps that ask for the PIN",
+      "kind": "text",
+      "where": [
+        "ui/Kids.tsx"
+      ]
+    },
+    {
+      "text": "Apps that open only with your PIN",
+      "kind": "text",
+      "where": [
+        "ui/Kids.tsx"
+      ]
+    },
+    {
       "text": "as a remote",
       "kind": "text",
       "where": [
+        "ui/Compat.tsx",
         "ui/Connect.tsx",
-        "ui/Remote.tsx"
+        "ui/Remote.tsx",
+        "ui/setup/Setup.tsx"
       ]
     },
     {
@@ -522,15 +807,34 @@
       "text": "Asking the TV…",
       "kind": "text",
       "where": [
+        "ui/Kids.tsx",
+        "ui/Look.tsx",
         "ui/Sheets.tsx"
+      ]
+    },
+    {
+      "text": "At night",
+      "kind": "text",
+      "where": [
+        "ui/Kids.tsx"
+      ]
+    },
+    {
+      "text": "Australia",
+      "kind": "text",
+      "where": [
+        "cricket.ts"
       ]
     },
     {
       "text": "Back",
       "kind": "button",
       "where": [
+        "ui/Compat.tsx",
         "ui/Connect.tsx",
         "ui/Help.tsx",
+        "ui/Kids.tsx",
+        "ui/Look.tsx",
         "ui/Remote.tsx",
         "ui/setup/parts.tsx"
       ]
@@ -629,10 +933,24 @@
       ]
     },
     {
+      "text": "Bangladesh",
+      "kind": "text",
+      "where": [
+        "cricket.ts"
+      ]
+    },
+    {
       "text": "Bluetooth: on",
       "kind": "text",
       "where": [
         "mock.ts"
+      ]
+    },
+    {
+      "text": "Brand",
+      "kind": "text",
+      "where": [
+        "ui/Compat.tsx"
       ]
     },
     {
@@ -671,6 +989,13 @@
       ]
     },
     {
+      "text": "Call me back",
+      "kind": "text",
+      "where": [
+        "ui/Sheets.tsx"
+      ]
+    },
+    {
       "text": "Can't reach the TV",
       "kind": "heading",
       "where": [
@@ -684,6 +1009,13 @@
         "demo/MockTv.tsx",
         "ui/Sheets.tsx",
         "ui/setup/Setup.tsx"
+      ]
+    },
+    {
+      "text": "Cancel: do not stop the TV",
+      "kind": "button",
+      "where": [
+        "ui/Kids.tsx"
       ]
     },
     {
@@ -708,10 +1040,46 @@
       ]
     },
     {
+      "text": "Change {n} apps",
+      "one": "Change {n} app",
+      "kind": "text",
+      "where": [
+        "ui/setup/Apps.tsx"
+      ]
+    },
+    {
+      "text": "Change more apps",
+      "kind": "button",
+      "where": [
+        "ui/setup/Apps.tsx"
+      ]
+    },
+    {
+      "text": "Change the PIN",
+      "kind": "text",
+      "where": [
+        "ui/Kids.tsx"
+      ]
+    },
+    {
       "text": "Change: {label}",
       "kind": "spoken",
       "where": [
         "ui/setup/Choices.tsx"
+      ]
+    },
+    {
+      "text": "Changing the TV's apps",
+      "kind": "heading",
+      "where": [
+        "ui/setup/Apps.tsx"
+      ]
+    },
+    {
+      "text": "Check any TV here, any time",
+      "kind": "text",
+      "where": [
+        "ui/Hand.tsx"
       ]
     },
     {
@@ -736,6 +1104,27 @@
       ]
     },
     {
+      "text": "Choose a Google account in Google's sheet: the backups go to its Drive.",
+      "kind": "message",
+      "where": [
+        "app/lib/tv/remote.dart"
+      ]
+    },
+    {
+      "text": "Choose a PIN",
+      "kind": "button",
+      "where": [
+        "ui/Kids.tsx"
+      ]
+    },
+    {
+      "text": "Choose a PIN first.",
+      "kind": "message",
+      "where": [
+        "tv/PhoneDesk.java"
+      ]
+    },
+    {
       "text": "Choose Accept on the TV with its own remote.",
       "kind": "text",
       "where": [
@@ -757,6 +1146,20 @@
       ]
     },
     {
+      "text": "Choose the apps",
+      "kind": "button",
+      "where": [
+        "ui/setup/Apps.tsx"
+      ]
+    },
+    {
+      "text": "Choose the input on the TV",
+      "kind": "text",
+      "where": [
+        "ui/Sheets.tsx"
+      ]
+    },
+    {
       "text": "Choose the TV to put back. When the backup was made it was at {address}.",
       "kind": "text",
       "where": [
@@ -771,11 +1174,25 @@
       ]
     },
     {
+      "text": "Choose your teams. While one of them plays, the TV shows every wicket and the score at the top of its screen, whatever is on.",
+      "kind": "text",
+      "where": [
+        "ui/Cricket.tsx"
+      ]
+    },
+    {
       "text": "Choose your TV first.",
       "kind": "message",
       "where": [
         "app/lib/tv/brands/direct_link.dart",
         "app/lib/tv/tv_link.dart"
+      ]
+    },
+    {
+      "text": "Choose your TV in Orbit",
+      "kind": "text",
+      "where": [
+        "quick.ts"
       ]
     },
     {
@@ -793,6 +1210,13 @@
       ]
     },
     {
+      "text": "Cinema",
+      "kind": "text",
+      "where": [
+        "ui/Look.tsx"
+      ]
+    },
+    {
       "text": "City News",
       "kind": "text",
       "where": [
@@ -803,12 +1227,22 @@
       "text": "Close",
       "kind": "button",
       "where": [
+        "ui/ShareCard.tsx",
         "ui/kit.tsx",
         "ui/setup/Backup.tsx",
         "ui/setup/Install.tsx",
         "ui/setup/Switch.tsx",
         "ui/setup/Trial.tsx",
-        "ui/setup/Undo.tsx"
+        "ui/setup/Undo.tsx",
+        "ui/setup/Update.tsx",
+        "ui/setup/shared.tsx"
+      ]
+    },
+    {
+      "text": "Close all",
+      "kind": "button",
+      "where": [
+        "ui/Care.tsx"
       ]
     },
     {
@@ -819,14 +1253,34 @@
         "ui/setup/Install.tsx",
         "ui/setup/Switch.tsx",
         "ui/setup/Trial.tsx",
-        "ui/setup/Undo.tsx"
+        "ui/setup/Undo.tsx",
+        "ui/setup/shared.tsx"
+      ]
+    },
+    {
+      "text": "Closed {n} apps",
+      "one": "Closed {n} app",
+      "kind": "text",
+      "where": [
+        "ui/Care.tsx"
+      ]
+    },
+    {
+      "text": "Closed {n} apps: {size} more free",
+      "one": "Closed {n} app: {size} more free",
+      "kind": "text",
+      "where": [
+        "ui/Care.tsx"
       ]
     },
     {
       "text": "Connect",
       "kind": "button",
       "where": [
-        "ui/Connect.tsx"
+        "setup/flow.ts",
+        "ui/Compat.tsx",
+        "ui/Connect.tsx",
+        "ui/setup/Setup.tsx"
       ]
     },
     {
@@ -840,6 +1294,7 @@
       "text": "Connect to {name}",
       "kind": "spoken",
       "where": [
+        "setup/flow.ts",
         "ui/Connect.tsx"
       ]
     },
@@ -904,7 +1359,8 @@
       "kind": "button",
       "where": [
         "ui/setup/Install.tsx",
-        "ui/setup/Setup.tsx"
+        "ui/setup/Setup.tsx",
+        "ui/setup/Store.tsx"
       ]
     },
     {
@@ -915,13 +1371,24 @@
       ]
     },
     {
-      "text": "Continue with Google",
-      "kind": "button",
+      "text": "Continue with Apple",
+      "kind": "text",
       "where": [
-        "ui/Connect.tsx",
-        "ui/Sheets.tsx",
-        "ui/setup/Backup.tsx",
-        "ui/setup/Install.tsx"
+        "signin.ts"
+      ]
+    },
+    {
+      "text": "Continue with Apple, then back up",
+      "kind": "spoken",
+      "where": [
+        "ui/setup/Backup.tsx"
+      ]
+    },
+    {
+      "text": "Continue with Google",
+      "kind": "text",
+      "where": [
+        "signin.ts"
       ]
     },
     {
@@ -961,6 +1428,14 @@
       ]
     },
     {
+      "text": "Cricket score",
+      "kind": "text",
+      "where": [
+        "ui/Cricket.tsx",
+        "ui/Sheets.tsx"
+      ]
+    },
+    {
       "text": "Cursor",
       "kind": "text",
       "where": [
@@ -968,9 +1443,17 @@
       ]
     },
     {
+      "text": "Deep sea",
+      "kind": "text",
+      "where": [
+        "look/skies.ts"
+      ]
+    },
+    {
       "text": "Delete",
       "kind": "button",
       "where": [
+        "ui/Kids.tsx",
         "ui/setup/Backup.tsx"
       ]
     },
@@ -1052,10 +1535,24 @@
       ]
     },
     {
+      "text": "Dinner is ready",
+      "kind": "text",
+      "where": [
+        "ui/Sheets.tsx"
+      ]
+    },
+    {
       "text": "Display & Sound",
       "kind": "text",
       "where": [
         "mock.ts"
+      ]
+    },
+    {
+      "text": "Do what the TV says: agree, and switch the <b>helper</b> on",
+      "kind": "text",
+      "where": [
+        "ui/setup/Store.tsx"
       ]
     },
     {
@@ -1087,6 +1584,13 @@
       ]
     },
     {
+      "text": "Dock",
+      "kind": "text",
+      "where": [
+        "ui/Look.tsx"
+      ]
+    },
+    {
       "text": "done",
       "kind": "text",
       "where": [
@@ -1097,11 +1601,22 @@
       "text": "Done",
       "kind": "button",
       "where": [
+        "ui/Sheets.tsx",
         "ui/setup/Account.tsx",
+        "ui/setup/Apps.tsx",
         "ui/setup/Backup.tsx",
+        "ui/setup/Install.tsx",
         "ui/setup/Switch.tsx",
         "ui/setup/Trial.tsx",
-        "ui/setup/Undo.tsx"
+        "ui/setup/Undo.tsx",
+        "ui/setup/Update.tsx"
+      ]
+    },
+    {
+      "text": "Done speaking",
+      "kind": "spoken",
+      "where": [
+        "ui/Voice.tsx"
       ]
     },
     {
@@ -1109,6 +1624,13 @@
       "kind": "text",
       "where": [
         "ui/Help.tsx"
+      ]
+    },
+    {
+      "text": "Dusk",
+      "kind": "text",
+      "where": [
+        "look/skies.ts"
       ]
     },
     {
@@ -1133,10 +1655,24 @@
       ]
     },
     {
+      "text": "Ember",
+      "kind": "text",
+      "where": [
+        "look/skies.ts"
+      ]
+    },
+    {
       "text": "End the trial now",
       "kind": "button",
       "where": [
         "ui/setup/Trial.tsx"
+      ]
+    },
+    {
+      "text": "England",
+      "kind": "text",
+      "where": [
+        "cricket.ts"
       ]
     },
     {
@@ -1154,6 +1690,13 @@
       ]
     },
     {
+      "text": "Every app at once",
+      "kind": "text",
+      "where": [
+        "ui/Look.tsx"
+      ]
+    },
+    {
       "text": "Every app on the TV, and which were switched on",
       "kind": "text",
       "where": [
@@ -1168,10 +1711,24 @@
       ]
     },
     {
+      "text": "Every day",
+      "kind": "text",
+      "where": [
+        "ui/Kids.tsx"
+      ]
+    },
+    {
       "text": "every streaming app",
       "kind": "text",
       "where": [
         "ui/setup/Choices.tsx"
+      ]
+    },
+    {
+      "text": "Every wicket of your team, at the top of the TV.",
+      "kind": "text",
+      "where": [
+        "ui/Sheets.tsx"
       ]
     },
     {
@@ -1281,6 +1838,20 @@
       ]
     },
     {
+      "text": "Follow {team}",
+      "kind": "spoken",
+      "where": [
+        "ui/Cricket.tsx"
+      ]
+    },
+    {
+      "text": "For example",
+      "kind": "spoken",
+      "where": [
+        "ui/Voice.tsx"
+      ]
+    },
+    {
       "text": "Forget this TV",
       "kind": "button",
       "where": [
@@ -1298,6 +1869,7 @@
       "text": "Found {length} TVs",
       "kind": "text",
       "where": [
+        "ui/Compat.tsx",
         "ui/setup/Setup.tsx"
       ]
     },
@@ -1319,7 +1891,15 @@
       "text": "Found one TV",
       "kind": "text",
       "where": [
+        "ui/Compat.tsx",
         "ui/setup/Setup.tsx"
+      ]
+    },
+    {
+      "text": "Four digits only grown-ups know",
+      "kind": "text",
+      "where": [
+        "ui/Kids.tsx"
       ]
     },
     {
@@ -1330,11 +1910,25 @@
       ]
     },
     {
+      "text": "From",
+      "kind": "spoken",
+      "where": [
+        "ui/Kids.tsx"
+      ]
+    },
+    {
       "text": "From anywhere",
       "kind": "text",
       "where": [
         "ui/Connect.tsx",
         "ui/Sheets.tsx"
+      ]
+    },
+    {
+      "text": "Full Orbit OS",
+      "kind": "text",
+      "where": [
+        "ui/Compat.tsx"
       ]
     },
     {
@@ -1398,6 +1992,13 @@
       ]
     },
     {
+      "text": "Good evening,",
+      "kind": "text",
+      "where": [
+        "ui/Look.tsx"
+      ]
+    },
+    {
       "text": "Good Morning",
       "kind": "text",
       "where": [
@@ -1410,7 +2011,8 @@
       "text": "Good night",
       "kind": "text",
       "where": [
-        "ui/Remote.tsx"
+        "ui/Remote.tsx",
+        "voice/voice.ts"
       ]
     },
     {
@@ -1432,13 +2034,6 @@
       "kind": "message",
       "where": [
         "app/lib/cloud/google_identity.dart"
-      ]
-    },
-    {
-      "text": "Google could not sign you in. Try again.",
-      "kind": "message",
-      "where": [
-        "app/lib/tv/remote.dart"
       ]
     },
     {
@@ -1585,8 +2180,14 @@
       "text": "Google sign-in did not finish.",
       "kind": "text",
       "where": [
-        "setup/flow.ts",
-        "ui/Connect.tsx"
+        "signin.ts"
+      ]
+    },
+    {
+      "text": "Google TV and Android TV let an app change the home screen, so this phone can set Orbit OS up on it.",
+      "kind": "text",
+      "where": [
+        "ui/Compat.tsx"
       ]
     },
     {
@@ -1629,6 +2230,27 @@
       "kind": "message",
       "where": [
         "app/lib/cloud/firebase_backend.dart"
+      ]
+    },
+    {
+      "text": "Grid",
+      "kind": "text",
+      "where": [
+        "ui/Look.tsx"
+      ]
+    },
+    {
+      "text": "Half an hour and then good night, a limit for every day, and apps that ask for a PIN.",
+      "kind": "text",
+      "where": [
+        "ui/Sheets.tsx"
+      ]
+    },
+    {
+      "text": "Half an hour, then it stops; ten minutes before, it says so",
+      "kind": "text",
+      "where": [
+        "ui/Kids.tsx"
       ]
     },
     {
@@ -1694,6 +2316,7 @@
       "text": "Help: see the TV's screen",
       "kind": "spoken",
       "where": [
+        "ui/Compat.tsx",
         "ui/Remote.tsx"
       ]
     },
@@ -1742,6 +2365,20 @@
       ]
     },
     {
+      "text": "How close",
+      "kind": "spoken",
+      "where": [
+        "ui/Look.tsx"
+      ]
+    },
+    {
+      "text": "How dark the picture is",
+      "kind": "spoken",
+      "where": [
+        "ui/Look.tsx"
+      ]
+    },
+    {
       "text": "How deleting works",
       "kind": "button",
       "where": [
@@ -1756,6 +2393,13 @@
       ]
     },
     {
+      "text": "How the TV was before Orbit OS, as a small file in a Google Drive you choose.",
+      "kind": "text",
+      "where": [
+        "ui/Sheets.tsx"
+      ]
+    },
+    {
       "text": "How the TV was before Orbit OS, as a small file in your own Google Drive.",
       "kind": "text",
       "where": [
@@ -1763,7 +2407,21 @@
       ]
     },
     {
+      "text": "How the TV was before Orbit OS, kept in a Google Drive you choose, so it can always be put back, even from a new phone.",
+      "kind": "text",
+      "where": [
+        "ui/setup/Backup.tsx"
+      ]
+    },
+    {
       "text": "How the TV was before Orbit OS, kept in your own Google Drive, so it can always be put back, even from a new phone.",
+      "kind": "text",
+      "where": [
+        "ui/setup/Backup.tsx"
+      ]
+    },
+    {
+      "text": "How this TV was before Orbit OS, so it can always be put back. This backup uses {size} of a Google Drive you choose.",
       "kind": "text",
       "where": [
         "ui/setup/Backup.tsx"
@@ -1777,6 +2435,13 @@
       ]
     },
     {
+      "text": "I forgot it",
+      "kind": "button",
+      "where": [
+        "ui/Kids.tsx"
+      ]
+    },
+    {
       "text": "If the TV asks whether this phone may connect, allow it. It is Android's own question; a TV that was told to always allow this phone does not ask.",
       "kind": "text",
       "where": [
@@ -1784,10 +2449,53 @@
       ]
     },
     {
+      "text": "If the TV has the Google Play Store, it is a Google TV or Android TV, and the full Orbit OS can go on it.",
+      "kind": "text",
+      "where": [
+        "ui/Compat.tsx"
+      ]
+    },
+    {
+      "text": "If the TV waits for OK, tap the globe on the remote.",
+      "kind": "text",
+      "where": [
+        "ui/ShareCard.tsx"
+      ]
+    },
+    {
+      "text": "India",
+      "kind": "text",
+      "where": [
+        "cricket.ts"
+      ]
+    },
+    {
+      "text": "India Women",
+      "kind": "text",
+      "where": [
+        "cricket.ts"
+      ]
+    },
+    {
+      "text": "Inputs",
+      "kind": "spoken",
+      "where": [
+        "ui/Sheets.tsx"
+      ]
+    },
+    {
+      "text": "Inputs on the TV",
+      "kind": "text",
+      "where": [
+        "ui/Sheets.tsx"
+      ]
+    },
+    {
       "text": "Install",
       "kind": "text",
       "where": [
-        "ui/setup/Choices.tsx"
+        "ui/setup/Choices.tsx",
+        "ui/setup/Store.tsx"
       ]
     },
     {
@@ -1803,6 +2511,13 @@
       "where": [
         "setup/lines.ts",
         "ui/Sheets.tsx"
+      ]
+    },
+    {
+      "text": "installing",
+      "kind": "text",
+      "where": [
+        "ui/setup/Update.tsx"
       ]
     },
     {
@@ -1835,6 +2550,13 @@
       ]
     },
     {
+      "text": "Ireland",
+      "kind": "text",
+      "where": [
+        "cricket.ts"
+      ]
+    },
+    {
       "text": "Is the TV on, and the phone on the home Wi-Fi?",
       "kind": "text",
       "where": [
@@ -1842,10 +2564,25 @@
       ]
     },
     {
+      "text": "Is your TV compatible?",
+      "kind": "text",
+      "where": [
+        "ui/Compat.tsx",
+        "ui/Sheets.tsx"
+      ]
+    },
+    {
       "text": "It goes back to its own home screen at {ends}.",
       "kind": "text",
       "where": [
         "ui/setup/Setup.tsx"
+      ]
+    },
+    {
+      "text": "It goes to a Google Drive you choose. Google asks which the first time.",
+      "kind": "text",
+      "where": [
+        "ui/setup/Backup.tsx"
       ]
     },
     {
@@ -1877,6 +2614,13 @@
       ]
     },
     {
+      "text": "It is night",
+      "kind": "text",
+      "where": [
+        "ui/Kids.tsx"
+      ]
+    },
+    {
       "text": "It is on the TV's screen now.",
       "kind": "text",
       "where": [
@@ -1884,10 +2628,38 @@
       ]
     },
     {
+      "text": "It is open on the TV",
+      "kind": "text",
+      "where": [
+        "ui/setup/Store.tsx"
+      ]
+    },
+    {
+      "text": "It opens as soon as the TV answers.",
+      "kind": "text",
+      "where": [
+        "ui/ShareCard.tsx"
+      ]
+    },
+    {
       "text": "It's on",
       "kind": "button",
       "where": [
         "ui/setup/Setup.tsx"
+      ]
+    },
+    {
+      "text": "Its layout, your own photo behind it, and the name it greets.",
+      "kind": "text",
+      "where": [
+        "ui/Sheets.tsx"
+      ]
+    },
+    {
+      "text": "Its memory and storage, closing what was left open, and which apps are on.",
+      "kind": "text",
+      "where": [
+        "ui/Sheets.tsx"
       ]
     },
     {
@@ -1929,7 +2701,15 @@
       "text": "Keep it",
       "kind": "button",
       "where": [
+        "ui/Kids.tsx",
         "ui/setup/Backup.tsx"
+      ]
+    },
+    {
+      "text": "Keep it on",
+      "kind": "button",
+      "where": [
+        "ui/Sheets.tsx"
       ]
     },
     {
@@ -1950,10 +2730,12 @@
       "text": "Keep the TV on and this app open.",
       "kind": "text",
       "where": [
+        "ui/setup/Apps.tsx",
         "ui/setup/Install.tsx",
         "ui/setup/Switch.tsx",
         "ui/setup/Trial.tsx",
-        "ui/setup/Undo.tsx"
+        "ui/setup/Undo.tsx",
+        "ui/setup/Update.tsx"
       ]
     },
     {
@@ -1961,6 +2743,13 @@
       "kind": "text",
       "where": [
         "ui/setup/Trial.tsx"
+      ]
+    },
+    {
+      "text": "Keep them open",
+      "kind": "button",
+      "where": [
+        "ui/Care.tsx"
       ]
     },
     {
@@ -1981,7 +2770,8 @@
       "text": "Keyboard",
       "kind": "spoken",
       "where": [
-        "ui/Remote.tsx"
+        "ui/Remote.tsx",
+        "ui/Sheets.tsx"
       ]
     },
     {
@@ -1992,10 +2782,46 @@
       ]
     },
     {
+      "text": "Kids' time",
+      "kind": "text",
+      "where": [
+        "ui/Kids.tsx",
+        "ui/Sheets.tsx"
+      ]
+    },
+    {
+      "text": "Kids' time, your own photo on Home, messages and more are waiting.",
+      "kind": "text",
+      "where": [
+        "ui/Sheets.tsx"
+      ]
+    },
+    {
+      "text": "Kids' time: {time} left",
+      "kind": "spoken",
+      "where": [
+        "ui/Kids.tsx"
+      ]
+    },
+    {
+      "text": "Kids' time: a limit for every day, and apps that ask for a PIN",
+      "kind": "text",
+      "where": [
+        "ui/setup/Update.tsx"
+      ]
+    },
+    {
       "text": "Language",
       "kind": "text",
       "where": [
         "ui/Sheets.tsx"
+      ]
+    },
+    {
+      "text": "Layout",
+      "kind": "spoken",
+      "where": [
+        "ui/Look.tsx"
       ]
     },
     {
@@ -2027,6 +2853,13 @@
       ]
     },
     {
+      "text": "Left open on the TV",
+      "kind": "spoken",
+      "where": [
+        "ui/Care.tsx"
+      ]
+    },
+    {
       "text": "less than a minute left",
       "kind": "text",
       "where": [
@@ -2051,7 +2884,8 @@
       "text": "Link your TV",
       "kind": "button",
       "where": [
-        "ui/Connect.tsx"
+        "ui/Connect.tsx",
+        "ui/Sheets.tsx"
       ]
     },
     {
@@ -2066,6 +2900,13 @@
       "kind": "text",
       "where": [
         "ui/Connect.tsx"
+      ]
+    },
+    {
+      "text": "Listening…",
+      "kind": "text",
+      "where": [
+        "ui/Voice.tsx"
       ]
     },
     {
@@ -2091,9 +2932,25 @@
       ]
     },
     {
+      "text": "Locked by {make}",
+      "kind": "spoken",
+      "where": [
+        "ui/Compat.tsx"
+      ]
+    },
+    {
+      "text": "Look after the TV",
+      "kind": "text",
+      "where": [
+        "ui/Care.tsx",
+        "ui/Sheets.tsx"
+      ]
+    },
+    {
       "text": "Look again",
       "kind": "button",
       "where": [
+        "ui/Compat.tsx",
         "ui/setup/Setup.tsx"
       ]
     },
@@ -2109,6 +2966,13 @@
       "kind": "heading",
       "where": [
         "ui/Connect.tsx"
+      ]
+    },
+    {
+      "text": "Looking for {words}",
+      "kind": "text",
+      "where": [
+        "voice/voice.ts"
       ]
     },
     {
@@ -2136,7 +3000,16 @@
       "text": "Looking on this Wi-Fi",
       "kind": "text",
       "where": [
+        "ui/Compat.tsx",
         "ui/setup/Setup.tsx"
+      ]
+    },
+    {
+      "text": "Make Home yours",
+      "kind": "text",
+      "where": [
+        "ui/Look.tsx",
+        "ui/Sheets.tsx"
       ]
     },
     {
@@ -2161,10 +3034,38 @@
       ]
     },
     {
+      "text": "Memory",
+      "kind": "spoken",
+      "where": [
+        "ui/Care.tsx"
+      ]
+    },
+    {
       "text": "Menu",
       "kind": "spoken",
       "where": [
         "ui/Remote.tsx"
+      ]
+    },
+    {
+      "text": "Message",
+      "kind": "text",
+      "where": [
+        "ui/Sheets.tsx"
+      ]
+    },
+    {
+      "text": "Message on the TV",
+      "kind": "text",
+      "where": [
+        "ui/Sheets.tsx"
+      ]
+    },
+    {
+      "text": "Messages from your phone, on the TV",
+      "kind": "text",
+      "where": [
+        "ui/setup/Update.tsx"
       ]
     },
     {
@@ -2182,6 +3083,13 @@
       ]
     },
     {
+      "text": "Model",
+      "kind": "text",
+      "where": [
+        "ui/Compat.tsx"
+      ]
+    },
+    {
       "text": "Monsoon Kitchen",
       "kind": "text",
       "where": [
@@ -2193,6 +3101,27 @@
       "kind": "text",
       "where": [
         "ui/Sheets.tsx"
+      ]
+    },
+    {
+      "text": "Morning mist",
+      "kind": "text",
+      "where": [
+        "look/skies.ts"
+      ]
+    },
+    {
+      "text": "Move it with a finger, and pinch to go closer.",
+      "kind": "text",
+      "where": [
+        "ui/Look.tsx"
+      ]
+    },
+    {
+      "text": "Move the photo to choose the part the TV shows",
+      "kind": "spoken",
+      "where": [
+        "ui/Look.tsx"
       ]
     },
     {
@@ -2245,7 +3174,8 @@
       "kind": "text",
       "where": [
         "demo/MockTv.tsx",
-        "mock-screen.ts"
+        "mock-screen.ts",
+        "voice/voice.ts"
       ]
     },
     {
@@ -2256,10 +3186,45 @@
       ]
     },
     {
+      "text": "Nearly full",
+      "kind": "text",
+      "where": [
+        "ui/Care.tsx"
+      ]
+    },
+    {
+      "text": "Nebula",
+      "kind": "text",
+      "where": [
+        "look/skies.ts"
+      ]
+    },
+    {
+      "text": "Needs developer mode on the TV. Setup shows how, and Undo puts it all back.",
+      "kind": "text",
+      "where": [
+        "ui/Sheets.tsx"
+      ]
+    },
+    {
+      "text": "Nepal",
+      "kind": "text",
+      "where": [
+        "cricket.ts"
+      ]
+    },
+    {
       "text": "Network & Internet",
       "kind": "text",
       "where": [
         "mock.ts"
+      ]
+    },
+    {
+      "text": "New Zealand",
+      "kind": "text",
+      "where": [
+        "cricket.ts"
       ]
     },
     {
@@ -2344,6 +3309,27 @@
       ]
     },
     {
+      "text": "No limit now",
+      "kind": "text",
+      "where": [
+        "ui/Kids.tsx"
+      ]
+    },
+    {
+      "text": "No limit today",
+      "kind": "text",
+      "where": [
+        "ui/Kids.tsx"
+      ]
+    },
+    {
+      "text": "No match is on right now.",
+      "kind": "text",
+      "where": [
+        "ui/Cricket.tsx"
+      ]
+    },
+    {
       "text": "No Orbit apps to take away",
       "kind": "text",
       "where": [
@@ -2355,6 +3341,13 @@
       "kind": "text",
       "where": [
         "ui/Connect.tsx"
+      ]
+    },
+    {
+      "text": "No picture",
+      "kind": "spoken",
+      "where": [
+        "ui/Look.tsx"
       ]
     },
     {
@@ -2372,6 +3365,20 @@
       ]
     },
     {
+      "text": "No sign-in called \"{way}\".",
+      "kind": "message",
+      "where": [
+        "app/lib/bridge/orbit_bridge.dart"
+      ]
+    },
+    {
+      "text": "No text box is open on the TV.",
+      "kind": "message",
+      "where": [
+        "tv/PhonePortal.java"
+      ]
+    },
+    {
       "text": "No TV found on this Wi-Fi yet.",
       "kind": "message",
       "where": [
@@ -2382,6 +3389,7 @@
       "text": "No TV found yet",
       "kind": "text",
       "where": [
+        "ui/Compat.tsx",
         "ui/setup/Setup.tsx"
       ]
     },
@@ -2421,6 +3429,20 @@
       ]
     },
     {
+      "text": "None yet. The TV's Settings and app store ask too, while anything here is on.",
+      "kind": "text",
+      "where": [
+        "ui/Kids.tsx"
+      ]
+    },
+    {
+      "text": "Northern lights",
+      "kind": "text",
+      "where": [
+        "look/skies.ts"
+      ]
+    },
+    {
       "text": "Not answered",
       "kind": "text",
       "where": [
@@ -2435,6 +3457,13 @@
       ]
     },
     {
+      "text": "Not everything changed",
+      "kind": "heading",
+      "where": [
+        "ui/setup/Apps.tsx"
+      ]
+    },
+    {
       "text": "Not listed?",
       "kind": "text",
       "where": [
@@ -2445,11 +3474,22 @@
       "text": "Not now",
       "kind": "button",
       "where": [
+        "ui/NewForTv.tsx",
+        "ui/setup/Apps.tsx",
         "ui/setup/Backup.tsx",
         "ui/setup/Setup.tsx",
         "ui/setup/Switch.tsx",
         "ui/setup/Trial.tsx",
-        "ui/setup/Undo.tsx"
+        "ui/setup/Undo.tsx",
+        "ui/setup/Update.tsx"
+      ]
+    },
+    {
+      "text": "Not restarted for {n} days. Unplugging the TV for a minute now and then keeps it quick.",
+      "one": "Not restarted for {n} day. Unplugging the TV for a minute now and then keeps it quick.",
+      "kind": "text",
+      "where": [
+        "ui/Care.tsx"
       ]
     },
     {
@@ -2481,6 +3521,13 @@
       ]
     },
     {
+      "text": "Nothing changed yet",
+      "kind": "text",
+      "where": [
+        "ui/setup/Apps.tsx"
+      ]
+    },
+    {
       "text": "Nothing chosen yet. Open it to pick",
       "kind": "text",
       "where": [
@@ -2502,9 +3549,24 @@
       ]
     },
     {
+      "text": "Nothing is deleted: an app that is off stays on the TV",
+      "kind": "text",
+      "where": [
+        "ui/setup/Apps.tsx"
+      ]
+    },
+    {
+      "text": "Nothing is left open",
+      "kind": "text",
+      "where": [
+        "ui/Care.tsx"
+      ]
+    },
+    {
       "text": "Nothing on the TV can open that link.",
       "kind": "message",
       "where": [
+        "app/lib/tv/brands/fire_tv.dart",
         "tv/PhonePortal.java"
       ]
     },
@@ -2519,6 +3581,7 @@
       "text": "Nothing on this TV needs switching off.",
       "kind": "text",
       "where": [
+        "ui/setup/Apps.tsx",
         "ui/setup/Choices.tsx"
       ]
     },
@@ -2558,10 +3621,39 @@
       ]
     },
     {
+      "text": "of {total}",
+      "kind": "text",
+      "where": [
+        "ui/Care.tsx"
+      ]
+    },
+    {
       "text": "Off",
       "kind": "text",
       "where": [
+        "ui/Sheets.tsx",
+        "ui/setup/Apps.tsx"
+      ]
+    },
+    {
+      "text": "Off by itself, after",
+      "kind": "text",
+      "where": [
         "ui/Sheets.tsx"
+      ]
+    },
+    {
+      "text": "On",
+      "kind": "text",
+      "where": [
+        "ui/setup/Apps.tsx"
+      ]
+    },
+    {
+      "text": "On now",
+      "kind": "text",
+      "where": [
+        "ui/Cricket.tsx"
       ]
     },
     {
@@ -2580,9 +3672,19 @@
     },
     {
       "text": "On the TV now",
+      "kind": "spoken",
+      "where": [
+        "ui/Look.tsx",
+        "ui/Remote.tsx",
+        "ui/ShareCard.tsx",
+        "ui/Sheets.tsx"
+      ]
+    },
+    {
+      "text": "On the TV, open the <b>app store</b> and search for <b>Orbit OS</b>",
       "kind": "text",
       "where": [
-        "ui/Remote.tsx"
+        "ui/setup/Store.tsx"
       ]
     },
     {
@@ -2590,6 +3692,13 @@
       "kind": "text",
       "where": [
         "ui/setup/Setup.tsx"
+      ]
+    },
+    {
+      "text": "On the way home",
+      "kind": "text",
+      "where": [
+        "ui/Sheets.tsx"
       ]
     },
     {
@@ -2610,7 +3719,8 @@
       "text": "On your TV",
       "kind": "text",
       "where": [
-        "ui/setup/Install.tsx"
+        "ui/setup/Install.tsx",
+        "ui/setup/Setup.tsx"
       ]
     },
     {
@@ -2628,10 +3738,31 @@
       ]
     },
     {
+      "text": "One moment…",
+      "kind": "text",
+      "where": [
+        "ui/Voice.tsx"
+      ]
+    },
+    {
+      "text": "One row of apps, and room for your picture",
+      "kind": "text",
+      "where": [
+        "ui/Look.tsx"
+      ]
+    },
+    {
       "text": "One setting on the TV",
       "kind": "heading",
       "where": [
         "ui/Connect.tsx"
+      ]
+    },
+    {
+      "text": "One tap opens the remote, whatever app you are in.",
+      "kind": "text",
+      "where": [
+        "ui/Sheets.tsx"
       ]
     },
     {
@@ -2656,6 +3787,13 @@
       ]
     },
     {
+      "text": "Only apps the TV does not need are listed",
+      "kind": "text",
+      "where": [
+        "ui/setup/Apps.tsx"
+      ]
+    },
+    {
       "text": "Only Home changes. Every app stays as it is now, and you can switch back any time.",
       "kind": "text",
       "where": [
@@ -2666,14 +3804,30 @@
       "text": "Only Home changes. Orbit Home stays on the TV for when you want it back.",
       "kind": "text",
       "where": [
-        "ui/Sheets.tsx"
+        "ui/Sheets.tsx",
+        "ui/setup/Switch.tsx"
       ]
     },
     {
       "text": "Only http and https links can be opened.",
       "kind": "message",
       "where": [
+        "app/lib/bridge/orbit_bridge.dart",
         "tv/PhonePortal.java"
+      ]
+    },
+    {
+      "text": "Only the picture off",
+      "kind": "text",
+      "where": [
+        "ui/Sheets.tsx"
+      ]
+    },
+    {
+      "text": "Open",
+      "kind": "text",
+      "where": [
+        "ui/setup/Store.tsx"
       ]
     },
     {
@@ -2705,33 +3859,77 @@
       ]
     },
     {
+      "text": "Open Orbit to pair the TV again",
+      "kind": "text",
+      "where": [
+        "quick.ts"
+      ]
+    },
+    {
       "text": "Open the remote",
       "kind": "button",
       "where": [
-        "ui/setup/Install.tsx"
+        "quick.ts",
+        "ui/Compat.tsx",
+        "ui/setup/Install.tsx",
+        "ui/setup/Store.tsx"
+      ]
+    },
+    {
+      "text": "Open the search box on the TV, then say it again.",
+      "kind": "text",
+      "where": [
+        "voice/voice.ts"
+      ]
+    },
+    {
+      "text": "Open the store page on the TV",
+      "kind": "button",
+      "where": [
+        "ui/setup/Store.tsx"
       ]
     },
     {
       "text": "Opening {app}",
       "kind": "text",
       "where": [
-        "ui/Remote.tsx"
+        "ui/Remote.tsx",
+        "voice/voice.ts"
+      ]
+    },
+    {
+      "text": "Opening Apple",
+      "kind": "text",
+      "where": [
+        "signin.ts"
+      ]
+    },
+    {
+      "text": "Opening Apple…",
+      "kind": "text",
+      "where": [
+        "signin.ts"
       ]
     },
     {
       "text": "Opening Google",
-      "kind": "button",
+      "kind": "text",
       "where": [
-        "ui/setup/Backup.tsx",
-        "ui/setup/Install.tsx"
+        "signin.ts"
       ]
     },
     {
       "text": "Opening Google…",
-      "kind": "button",
+      "kind": "text",
       "where": [
-        "ui/Connect.tsx",
-        "ui/Sheets.tsx"
+        "signin.ts"
+      ]
+    },
+    {
+      "text": "Opening on the TV",
+      "kind": "text",
+      "where": [
+        "ui/ShareCard.tsx"
       ]
     },
     {
@@ -2756,10 +3954,31 @@
       ]
     },
     {
+      "text": "Opening the TV's apps from the phone",
+      "kind": "text",
+      "where": [
+        "ui/Compat.tsx"
+      ]
+    },
+    {
       "text": "Orbit {version} · made by {name}",
       "kind": "text",
       "where": [
         "ui/Sheets.tsx"
+      ]
+    },
+    {
+      "text": "Orbit answers on the TV",
+      "kind": "text",
+      "where": [
+        "ui/setup/Store.tsx"
+      ]
+    },
+    {
+      "text": "Orbit brings the new apps over the Wi-Fi the TV is on. Join this phone to it, then open this again.",
+      "kind": "text",
+      "where": [
+        "ui/setup/Update.tsx"
       ]
     },
     {
@@ -2771,6 +3990,13 @@
     },
     {
       "text": "Orbit can read the TV for the backup now",
+      "kind": "text",
+      "where": [
+        "ui/setup/Setup.tsx"
+      ]
+    },
+    {
+      "text": "Orbit can read the TV's apps now",
       "kind": "text",
       "where": [
         "ui/setup/Setup.tsx"
@@ -2805,10 +4031,24 @@
       ]
     },
     {
+      "text": "Orbit can update the TV now",
+      "kind": "text",
+      "where": [
+        "ui/setup/Setup.tsx"
+      ]
+    },
+    {
       "text": "Orbit cannot reach the TV. Check that it is on, on this Wi-Fi, and that USB debugging is on.",
       "kind": "text",
       "where": [
         "setup/flow.ts"
+      ]
+    },
+    {
+      "text": "Orbit cannot read that picture. Try another one.",
+      "kind": "message",
+      "where": [
+        "app/lib/bridge/orbit_bridge.dart"
       ]
     },
     {
@@ -2822,6 +4062,7 @@
       "text": "Orbit could not look on this Wi-Fi.",
       "kind": "text",
       "where": [
+        "compat.ts",
         "setup/flow.ts",
         "ui/setup/Setup.tsx"
       ]
@@ -2848,6 +4089,13 @@
       ]
     },
     {
+      "text": "Orbit could not tell what this TV runs",
+      "kind": "text",
+      "where": [
+        "ui/Compat.tsx"
+      ]
+    },
+    {
       "text": "Orbit does not speak that language yet.",
       "kind": "text",
       "where": [
@@ -2869,6 +4117,20 @@
       ]
     },
     {
+      "text": "Orbit has nothing like that to add.",
+      "kind": "message",
+      "where": [
+        "app/lib/bridge/orbit_bridge.dart"
+      ]
+    },
+    {
+      "text": "Orbit heard “{words}”, and there is nothing for the TV to do in that.",
+      "kind": "text",
+      "where": [
+        "ui/Voice.tsx"
+      ]
+    },
+    {
       "text": "Orbit Home and Orbit Live TV come off the TV",
       "kind": "text",
       "where": [
@@ -2886,7 +4148,8 @@
       "text": "Orbit Home becomes the home screen once more.",
       "kind": "text",
       "where": [
-        "ui/Sheets.tsx"
+        "ui/Sheets.tsx",
+        "ui/setup/Switch.tsx"
       ]
     },
     {
@@ -2900,7 +4163,8 @@
       "text": "Orbit Home comes off the TV, and the TV is just as it was.",
       "kind": "button",
       "where": [
-        "ui/setup/Trial.tsx"
+        "ui/setup/Trial.tsx",
+        "ui/setup/Undo.tsx"
       ]
     },
     {
@@ -2921,6 +4185,13 @@
     },
     {
       "text": "Orbit Home did not install, so nothing on the TV changed",
+      "kind": "message",
+      "where": [
+        "setup/orbit-setup.sh"
+      ]
+    },
+    {
+      "text": "Orbit Home did not install; the one on the TV stays",
       "kind": "message",
       "where": [
         "setup/orbit-setup.sh"
@@ -3032,6 +4303,13 @@
       ]
     },
     {
+      "text": "Orbit Home stays: it was on the TV before",
+      "kind": "text",
+      "where": [
+        "ui/setup/Undo.tsx"
+      ]
+    },
+    {
       "text": "Orbit Home was already off the TV",
       "kind": "text",
       "where": [
@@ -3103,9 +4381,18 @@
       ]
     },
     {
+      "text": "Orbit keeps backups in Google Drive, for the account it is signed in with.",
+      "kind": "text",
+      "where": [
+        "ui/Sheets.tsx",
+        "ui/setup/Backup.tsx"
+      ]
+    },
+    {
       "text": "Orbit keeps backups in the Google Drive of the account it is signed in with.",
       "kind": "text",
       "where": [
+        "ui/Sheets.tsx",
         "ui/setup/Backup.tsx"
       ]
     },
@@ -3114,6 +4401,13 @@
       "kind": "text",
       "where": [
         "setup/catalog.json"
+      ]
+    },
+    {
+      "text": "Orbit Live TV comes off the TV",
+      "kind": "text",
+      "where": [
+        "ui/setup/Undo.tsx"
       ]
     },
     {
@@ -3133,6 +4427,13 @@
       ]
     },
     {
+      "text": "Orbit Live TV is not on this TV",
+      "kind": "text",
+      "where": [
+        "setup/lines.ts"
+      ]
+    },
+    {
       "text": "Orbit Live TV is not part of the plan",
       "kind": "text",
       "where": [
@@ -3144,6 +4445,13 @@
       "kind": "message",
       "where": [
         "setup/orbit-setup.sh"
+      ]
+    },
+    {
+      "text": "Orbit may not use the microphone. Allow it in the phone's settings for Orbit.",
+      "kind": "message",
+      "where": [
+        "app/lib/bridge/orbit_bridge.dart"
       ]
     },
     {
@@ -3214,6 +4522,7 @@
       "text": "Orbit OS is on it",
       "kind": "text",
       "where": [
+        "ui/Compat.tsx",
         "ui/setup/Setup.tsx"
       ]
     },
@@ -3289,10 +4598,24 @@
       ]
     },
     {
+      "text": "Orbit switches the TV's apps over the Wi-Fi it is on. Join this phone to the TV's Wi-Fi, then open this again.",
+      "kind": "text",
+      "where": [
+        "ui/setup/Apps.tsx"
+      ]
+    },
+    {
       "text": "Orbit was not allowed into Google Drive, so nothing changed there. Orbit only asks for its own hidden folder.",
       "kind": "message",
       "where": [
         "app/lib/cloud/drive.dart"
+      ]
+    },
+    {
+      "text": "Orbit works here as a remote",
+      "kind": "text",
+      "where": [
+        "ui/Compat.tsx"
       ]
     },
     {
@@ -3304,16 +4627,32 @@
     },
     {
       "text": "Orbit's apps are still on the TV",
+      "kind": "message",
+      "where": [
+        "setup/lines.ts",
+        "setup/orbit-undo.sh"
+      ]
+    },
+    {
+      "text": "Orbit's full remote on this phone needs Android 13 on the TV.",
       "kind": "text",
       "where": [
-        "setup/lines.ts"
+        "ui/setup/shared.tsx"
+      ]
+    },
+    {
+      "text": "Orbit's link to your Apple Account: Orbit stops using Sign in with Apple",
+      "kind": "text",
+      "where": [
+        "ui/setup/Account.tsx"
       ]
     },
     {
       "text": "Other TVs work as a remote. The full Orbit OS needs Google TV or Android TV.",
       "kind": "text",
       "where": [
-        "ui/Connect.tsx"
+        "ui/Connect.tsx",
+        "ui/setup/Setup.tsx"
       ]
     },
     {
@@ -3337,6 +4676,13 @@
       "kind": "text",
       "where": [
         "setup/lines.ts"
+      ]
+    },
+    {
+      "text": "Pakistan",
+      "kind": "text",
+      "where": [
+        "cricket.ts"
       ]
     },
     {
@@ -3365,7 +4711,8 @@
       "text": "Paused",
       "kind": "text",
       "where": [
-        "ui/Remote.tsx"
+        "ui/Remote.tsx",
+        "voice/voice.ts"
       ]
     },
     {
@@ -3392,10 +4739,24 @@
       ]
     },
     {
+      "text": "Picture on",
+      "kind": "button",
+      "where": [
+        "ui/Remote.tsx"
+      ]
+    },
+    {
       "text": "Picture: Vivid",
       "kind": "text",
       "where": [
         "mock.ts"
+      ]
+    },
+    {
+      "text": "Pictures go over the home Wi-Fi: choose one when you are there.",
+      "kind": "text",
+      "where": [
+        "ui/Look.tsx"
       ]
     },
     {
@@ -3417,7 +4778,8 @@
       "text": "Playing",
       "kind": "text",
       "where": [
-        "ui/Remote.tsx"
+        "ui/Remote.tsx",
+        "voice/voice.ts"
       ]
     },
     {
@@ -3486,6 +4848,13 @@
       ]
     },
     {
+      "text": "Pull the panel down all the way, tap the pencil, and drag Orbit up.",
+      "kind": "text",
+      "where": [
+        "ui/Sheets.tsx"
+      ]
+    },
+    {
       "text": "Put {tv} back with the backup of {date}",
       "kind": "spoken",
       "where": [
@@ -3511,6 +4880,13 @@
       "kind": "button",
       "where": [
         "ui/setup/Install.tsx"
+      ]
+    },
+    {
+      "text": "Put it on the TV",
+      "kind": "spoken",
+      "where": [
+        "ui/Look.tsx"
       ]
     },
     {
@@ -3613,6 +4989,13 @@
       ]
     },
     {
+      "text": "Ready messages",
+      "kind": "spoken",
+      "where": [
+        "ui/Sheets.tsx"
+      ]
+    },
+    {
       "text": "Recent",
       "kind": "spoken",
       "where": [
@@ -3648,7 +5031,8 @@
       "where": [
         "ui/setup/Switch.tsx",
         "ui/setup/Trial.tsx",
-        "ui/setup/Undo.tsx"
+        "ui/setup/Undo.tsx",
+        "ui/setup/shared.tsx"
       ]
     },
     {
@@ -3656,6 +5040,20 @@
       "kind": "text",
       "where": [
         "ui/setup/Install.tsx"
+      ]
+    },
+    {
+      "text": "Remote in the notification panel",
+      "kind": "text",
+      "where": [
+        "ui/Sheets.tsx"
+      ]
+    },
+    {
+      "text": "Remote on the home screen",
+      "kind": "text",
+      "where": [
+        "ui/Sheets.tsx"
       ]
     },
     {
@@ -3764,10 +5162,31 @@
       ]
     },
     {
+      "text": "Say an app's name, or what you want to watch.",
+      "kind": "text",
+      "where": [
+        "ui/Voice.tsx"
+      ]
+    },
+    {
+      "text": "Scores: {source}. The TV reads them itself, only while a team is chosen; nothing about you is sent.",
+      "kind": "text",
+      "where": [
+        "ui/Cricket.tsx"
+      ]
+    },
+    {
       "text": "Screen share",
       "kind": "text",
       "where": [
         "mock.ts"
+      ]
+    },
+    {
+      "text": "Screen size",
+      "kind": "text",
+      "where": [
+        "ui/Compat.tsx"
       ]
     },
     {
@@ -3807,6 +5226,14 @@
       ]
     },
     {
+      "text": "See what Orbit can do on each TV on this Wi-Fi.",
+      "kind": "text",
+      "where": [
+        "ui/Compat.tsx",
+        "ui/Sheets.tsx"
+      ]
+    },
+    {
       "text": "Select <b>Android TV OS build</b> and press OK seven times",
       "kind": "text",
       "where": [
@@ -3828,6 +5255,13 @@
       ]
     },
     {
+      "text": "Sender",
+      "kind": "spoken",
+      "where": [
+        "ui/Sheets.tsx"
+      ]
+    },
+    {
       "text": "sending Orbit Home",
       "kind": "text",
       "where": [
@@ -3838,6 +5272,7 @@
       "text": "sending Orbit Setup",
       "kind": "text",
       "where": [
+        "ui/setup/Apps.tsx",
         "ui/setup/Switch.tsx",
         "ui/setup/Trial.tsx"
       ]
@@ -3846,7 +5281,8 @@
       "text": "sending Orbit to the TV",
       "kind": "text",
       "where": [
-        "ui/setup/Install.tsx"
+        "ui/setup/Install.tsx",
+        "ui/setup/Update.tsx"
       ]
     },
     {
@@ -3864,10 +5300,31 @@
       ]
     },
     {
+      "text": "Sending…",
+      "kind": "text",
+      "where": [
+        "ui/Look.tsx"
+      ]
+    },
+    {
       "text": "Sent to the TV",
       "kind": "text",
       "where": [
         "ui/Sheets.tsx"
+      ]
+    },
+    {
+      "text": "Set it up on the TV itself",
+      "kind": "heading",
+      "where": [
+        "ui/setup/Store.tsx"
+      ]
+    },
+    {
+      "text": "Set it up without developer mode",
+      "kind": "button",
+      "where": [
+        "ui/setup/Setup.tsx"
       ]
     },
     {
@@ -3910,6 +5367,7 @@
       "text": "Set up Orbit OS on this TV",
       "kind": "text",
       "where": [
+        "ui/Compat.tsx",
         "ui/Sheets.tsx"
       ]
     },
@@ -3945,6 +5403,13 @@
       "kind": "text",
       "where": [
         "ui/setup/Setup.tsx"
+      ]
+    },
+    {
+      "text": "Settings › This TV has all of it: Kids' time, your photo, the TV's care.",
+      "kind": "text",
+      "where": [
+        "ui/setup/Update.tsx"
       ]
     },
     {
@@ -3990,6 +5455,13 @@
       ]
     },
     {
+      "text": "Show {input}",
+      "kind": "spoken",
+      "where": [
+        "ui/Sheets.tsx"
+      ]
+    },
+    {
       "text": "Show a new code on the TV",
       "kind": "button",
       "where": [
@@ -4011,6 +5483,79 @@
       ]
     },
     {
+      "text": "Sign in first.",
+      "kind": "message",
+      "where": [
+        "app/lib/cloud/account.dart",
+        "app/lib/cloud/firebase_backend.dart",
+        "mock.ts"
+      ]
+    },
+    {
+      "text": "Sign in first. Orbit keeps the backups in a Google Drive of your own.",
+      "kind": "message",
+      "where": [
+        "app/lib/tv/remote.dart"
+      ]
+    },
+    {
+      "text": "Sign in first. Orbit keeps the backups in Google Drive, for the account it is signed in with.",
+      "kind": "message",
+      "where": [
+        "mock.ts"
+      ]
+    },
+    {
+      "text": "Sign in to see them",
+      "kind": "text",
+      "where": [
+        "ui/setup/Backup.tsx"
+      ]
+    },
+    {
+      "text": "Sign in with Apple is not switched on for Orbit yet.",
+      "kind": "message",
+      "where": [
+        "app/lib/cloud/firebase_backend.dart"
+      ]
+    },
+    {
+      "text": "Sign in with Apple is only on iPhone.",
+      "kind": "message",
+      "where": [
+        "app/lib/cloud/apple_identity.dart",
+        "app/lib/tv/remote.dart"
+      ]
+    },
+    {
+      "text": "Sign in with Apple is only on iPhone. Continue with Google instead.",
+      "kind": "message",
+      "where": [
+        "app/lib/cloud/account.dart"
+      ]
+    },
+    {
+      "text": "Sign in with Apple or Google first",
+      "kind": "text",
+      "where": [
+        "ui/setup/Backup.tsx"
+      ]
+    },
+    {
+      "text": "Sign in with Apple or Google, and Orbit reaches the TV away from home too.",
+      "kind": "text",
+      "where": [
+        "ui/Sheets.tsx"
+      ]
+    },
+    {
+      "text": "Sign in with Apple or Google. Works away from home, and when the Wi-Fi will not reach the TV.",
+      "kind": "text",
+      "where": [
+        "ui/Connect.tsx"
+      ]
+    },
+    {
       "text": "Sign in with Google first",
       "kind": "text",
       "where": [
@@ -4021,18 +5566,14 @@
       "text": "Sign in with Google first.",
       "kind": "message",
       "where": [
-        "app/lib/cloud/cloud_tv.dart",
-        "app/lib/cloud/firebase_backend.dart",
-        "app/lib/tv/remote.dart",
-        "mock.ts"
+        "app/lib/cloud/account.dart"
       ]
     },
     {
       "text": "Sign in with Google first. Orbit keeps the backups in that account's own Google Drive.",
       "kind": "message",
       "where": [
-        "app/lib/tv/remote.dart",
-        "mock.ts"
+        "app/lib/tv/remote.dart"
       ]
     },
     {
@@ -4071,6 +5612,13 @@
       ]
     },
     {
+      "text": "Sign-in was closed before Apple said who you are.",
+      "kind": "message",
+      "where": [
+        "app/lib/cloud/apple_identity.dart"
+      ]
+    },
+    {
       "text": "Sign-in was interrupted. Try again.",
       "kind": "message",
       "where": [
@@ -4100,6 +5648,34 @@
     },
     {
       "text": "Signed in as {email}. Now link the TV once with the code it shows.",
+      "kind": "text",
+      "where": [
+        "ui/Connect.tsx"
+      ]
+    },
+    {
+      "text": "Signed in with Apple as {email}",
+      "kind": "text",
+      "where": [
+        "ui/setup/Install.tsx"
+      ]
+    },
+    {
+      "text": "Signed in with Apple as {email}.",
+      "kind": "text",
+      "where": [
+        "ui/Sheets.tsx"
+      ]
+    },
+    {
+      "text": "Signed in with Apple as {email}. Deleting cannot be undone.",
+      "kind": "text",
+      "where": [
+        "ui/setup/Account.tsx"
+      ]
+    },
+    {
+      "text": "Signed in with Apple as {email}. Now link the TV once with the code it shows.",
       "kind": "text",
       "where": [
         "ui/Connect.tsx"
@@ -4157,6 +5733,13 @@
       ]
     },
     {
+      "text": "Software version",
+      "kind": "text",
+      "where": [
+        "ui/Compat.tsx"
+      ]
+    },
+    {
       "text": "Some apps did not switch back on",
       "kind": "text",
       "where": [
@@ -4189,6 +5772,7 @@
       "kind": "message",
       "where": [
         "app/lib/tv/tv_client.dart",
+        "tv/PhoneDesk.java",
         "tv/PhonePortal.java"
       ]
     },
@@ -4200,11 +5784,25 @@
       ]
     },
     {
+      "text": "Soon",
+      "kind": "text",
+      "where": [
+        "ui/Cricket.tsx"
+      ]
+    },
+    {
       "text": "Sound",
       "kind": "text",
       "where": [
         "mock-screen.ts",
         "mock.ts"
+      ]
+    },
+    {
+      "text": "Sound on",
+      "kind": "text",
+      "where": [
+        "voice/voice.ts"
       ]
     },
     {
@@ -4215,10 +5813,59 @@
       ]
     },
     {
+      "text": "South Africa",
+      "kind": "text",
+      "where": [
+        "cricket.ts"
+      ]
+    },
+    {
+      "text": "Speak",
+      "kind": "spoken",
+      "where": [
+        "ui/Voice.tsx"
+      ]
+    },
+    {
+      "text": "Speak in",
+      "kind": "spoken",
+      "where": [
+        "ui/Voice.tsx"
+      ]
+    },
+    {
+      "text": "Speak to the TV",
+      "kind": "spoken",
+      "where": [
+        "ui/Voice.tsx"
+      ]
+    },
+    {
       "text": "Sports",
       "kind": "text",
       "where": [
         "mock.ts"
+      ]
+    },
+    {
+      "text": "Sri Lanka",
+      "kind": "text",
+      "where": [
+        "cricket.ts"
+      ]
+    },
+    {
+      "text": "Start a time",
+      "kind": "text",
+      "where": [
+        "ui/Kids.tsx"
+      ]
+    },
+    {
+      "text": "Start a time, or set a limit for every day.",
+      "kind": "text",
+      "where": [
+        "ui/Kids.tsx"
       ]
     },
     {
@@ -4251,10 +5898,52 @@
       ]
     },
     {
+      "text": "Stop following {team}",
+      "kind": "spoken",
+      "where": [
+        "ui/Cricket.tsx"
+      ]
+    },
+    {
+      "text": "Stop now",
+      "kind": "text",
+      "where": [
+        "ui/Kids.tsx"
+      ]
+    },
+    {
+      "text": "Storage",
+      "kind": "spoken",
+      "where": [
+        "ui/Care.tsx"
+      ]
+    },
+    {
+      "text": "Swipe up to see everything",
+      "kind": "text",
+      "where": [
+        "ui/Hand.tsx"
+      ]
+    },
+    {
       "text": "Switch all off",
       "kind": "button",
       "where": [
         "ui/setup/Choices.tsx"
+      ]
+    },
+    {
+      "text": "Switch it off",
+      "kind": "button",
+      "where": [
+        "ui/Kids.tsx"
+      ]
+    },
+    {
+      "text": "Switch Kids' time off",
+      "kind": "button",
+      "where": [
+        "ui/Kids.tsx"
       ]
     },
     {
@@ -4272,10 +5961,39 @@
       ]
     },
     {
+      "text": "Switch off {n} apps",
+      "one": "Switch off {n} app",
+      "kind": "text",
+      "where": [
+        "ui/setup/Apps.tsx"
+      ]
+    },
+    {
       "text": "Switch off ads, tracking and promoted rows?",
       "kind": "heading",
       "where": [
         "setup/catalog.json"
+      ]
+    },
+    {
+      "text": "Switch off the ones nobody uses, or bring one back.",
+      "kind": "text",
+      "where": [
+        "ui/Care.tsx"
+      ]
+    },
+    {
+      "text": "Switch off the TV's ad apps",
+      "kind": "text",
+      "where": [
+        "ui/Sheets.tsx"
+      ]
+    },
+    {
+      "text": "Switch the TV's apps off, or on again",
+      "kind": "heading",
+      "where": [
+        "ui/setup/Apps.tsx"
       ]
     },
     {
@@ -4313,6 +6031,7 @@
       "text": "switching",
       "kind": "text",
       "where": [
+        "ui/setup/Apps.tsx",
         "ui/setup/Switch.tsx"
       ]
     },
@@ -4321,6 +6040,13 @@
       "kind": "text",
       "where": [
         "ui/setup/Switch.tsx"
+      ]
+    },
+    {
+      "text": "Switching apps needs the home Wi-Fi",
+      "kind": "text",
+      "where": [
+        "ui/setup/Apps.tsx"
       ]
     },
     {
@@ -4356,7 +6082,8 @@
       "text": "System",
       "kind": "text",
       "where": [
-        "mock.ts"
+        "mock.ts",
+        "ui/Compat.tsx"
       ]
     },
     {
@@ -4364,6 +6091,20 @@
       "kind": "text",
       "where": [
         "setup/catalog.json"
+      ]
+    },
+    {
+      "text": "Take Orbit off this TV",
+      "kind": "text",
+      "where": [
+        "ui/Sheets.tsx"
+      ]
+    },
+    {
+      "text": "Take the PIN away in a day",
+      "kind": "button",
+      "where": [
+        "ui/Kids.tsx"
       ]
     },
     {
@@ -4423,10 +6164,31 @@
       ]
     },
     {
+      "text": "Tap your TV",
+      "kind": "text",
+      "where": [
+        "ui/Hand.tsx"
+      ]
+    },
+    {
       "text": "Tap your TV to connect.",
       "kind": "text",
       "where": [
         "ui/Connect.tsx"
+      ]
+    },
+    {
+      "text": "Tap your TV to see what Orbit can do on it.",
+      "kind": "text",
+      "where": [
+        "ui/Compat.tsx"
+      ]
+    },
+    {
+      "text": "Tap, and say what the TV should do.",
+      "kind": "text",
+      "where": [
+        "ui/Voice.tsx"
       ]
     },
     {
@@ -4518,6 +6280,13 @@
       ]
     },
     {
+      "text": "That is another Apple ID. Use the one Orbit is signed in with.",
+      "kind": "message",
+      "where": [
+        "app/lib/cloud/firebase_backend.dart"
+      ]
+    },
+    {
       "text": "That is another Google account. Choose the one Orbit is signed in with.",
       "kind": "message",
       "where": [
@@ -4553,6 +6322,27 @@
       ]
     },
     {
+      "text": "That is not a part of a picture.",
+      "kind": "message",
+      "where": [
+        "app/lib/bridge/orbit_bridge.dart"
+      ]
+    },
+    {
+      "text": "That is not a picture.",
+      "kind": "message",
+      "where": [
+        "tv/PhoneDesk.java"
+      ]
+    },
+    {
+      "text": "That is not a time the TV can keep.",
+      "kind": "message",
+      "where": [
+        "tv/PhoneDesk.java"
+      ]
+    },
+    {
       "text": "That is not an address. It is four numbers with dots, like 192.168.1.20.",
       "kind": "text",
       "where": [
@@ -4565,6 +6355,13 @@
       "where": [
         "app/lib/bridge/orbit_bridge.dart",
         "tv/PhonePortal.java"
+      ]
+    },
+    {
+      "text": "That is not an input.",
+      "kind": "message",
+      "where": [
+        "app/lib/bridge/orbit_bridge.dart"
       ]
     },
     {
@@ -4603,10 +6400,25 @@
       ]
     },
     {
+      "text": "That is not the PIN.",
+      "kind": "message",
+      "where": [
+        "mock.ts",
+        "tv/PhoneDesk.java"
+      ]
+    },
+    {
       "text": "That language file is broken.",
       "kind": "message",
       "where": [
         "app/lib/bridge/orbit_bridge.dart"
+      ]
+    },
+    {
+      "text": "That much TV is left. Then it says good night.",
+      "kind": "text",
+      "where": [
+        "ui/Kids.tsx"
       ]
     },
     {
@@ -4667,6 +6479,20 @@
       ]
     },
     {
+      "text": "The change stopped before it finished",
+      "kind": "text",
+      "where": [
+        "setup/lines.ts"
+      ]
+    },
+    {
+      "text": "The chosen app's own picture, large behind it",
+      "kind": "text",
+      "where": [
+        "ui/Look.tsx"
+      ]
+    },
+    {
       "text": "The cloud did not take that. Sign in again, then try again.",
       "kind": "message",
       "where": [
@@ -4699,6 +6525,13 @@
       "kind": "text",
       "where": [
         "ui/setup/Setup.tsx"
+      ]
+    },
+    {
+      "text": "The connection to {tv} closed before it finished. The Orbit it has still works.",
+      "kind": "text",
+      "where": [
+        "ui/setup/Update.tsx"
       ]
     },
     {
@@ -4740,6 +6573,8 @@
       "text": "The connection to the TV closed.",
       "kind": "message",
       "where": [
+        "app/lib/setup/adb.dart",
+        "app/lib/setup/setup_host.dart",
         "mock-setup.ts",
         "setup/flow.ts"
       ]
@@ -4760,10 +6595,10 @@
       ]
     },
     {
-      "text": "The debugging connection is closed.",
-      "kind": "message",
+      "text": "The files in Orbit's own hidden folder of the Google Drive you chose for them. Without them a lost record cannot be brought back.",
+      "kind": "text",
       "where": [
-        "app/lib/setup/adb.dart"
+        "ui/setup/Account.tsx"
       ]
     },
     {
@@ -4795,6 +6630,27 @@
       ]
     },
     {
+      "text": "The full Orbit OS can go on this TV",
+      "kind": "text",
+      "where": [
+        "ui/Compat.tsx"
+      ]
+    },
+    {
+      "text": "The full Orbit OS is a new home screen for the TV. {make} does not let any app change the home screen on its TVs, so it is the same for every app, not only Orbit.",
+      "kind": "text",
+      "where": [
+        "ui/Compat.tsx"
+      ]
+    },
+    {
+      "text": "The Google account you chose for the backups, if any, and everything else in its Drive",
+      "kind": "text",
+      "where": [
+        "ui/setup/Account.tsx"
+      ]
+    },
+    {
       "text": "The helper did not get what it needs",
       "kind": "text",
       "where": [
@@ -4816,6 +6672,13 @@
       ]
     },
     {
+      "text": "The message is empty.",
+      "kind": "message",
+      "where": [
+        "tv/PhoneDesk.java"
+      ]
+    },
+    {
       "text": "The name could not be handed over",
       "kind": "message",
       "where": [
@@ -4827,6 +6690,20 @@
       "kind": "text",
       "where": [
         "ui/setup/Choices.tsx"
+      ]
+    },
+    {
+      "text": "The Orbit on this TV is older than the one on this phone. It takes a minute, and everything you chose stays.",
+      "kind": "text",
+      "where": [
+        "ui/setup/Update.tsx"
+      ]
+    },
+    {
+      "text": "The Orbit the TV has still works.",
+      "kind": "text",
+      "where": [
+        "ui/setup/Update.tsx"
       ]
     },
     {
@@ -4880,6 +6757,56 @@
       ]
     },
     {
+      "text": "The picture behind Home",
+      "kind": "spoken",
+      "where": [
+        "ui/Look.tsx"
+      ]
+    },
+    {
+      "text": "The picture came in the wrong order. Send it again.",
+      "kind": "message",
+      "where": [
+        "tv/PhoneDesk.java"
+      ]
+    },
+    {
+      "text": "The picture is off",
+      "kind": "text",
+      "where": [
+        "ui/Remote.tsx",
+        "voice/voice.ts"
+      ]
+    },
+    {
+      "text": "The picture is on",
+      "kind": "text",
+      "where": [
+        "voice/voice.ts"
+      ]
+    },
+    {
+      "text": "The picture is too large.",
+      "kind": "message",
+      "where": [
+        "tv/PhoneDesk.java"
+      ]
+    },
+    {
+      "text": "The PIN and every limit go, and everyone can watch again.",
+      "kind": "text",
+      "where": [
+        "ui/Kids.tsx"
+      ]
+    },
+    {
+      "text": "The PIN goes away by itself on {when}, and the limits with it.",
+      "kind": "text",
+      "where": [
+        "ui/Kids.tsx"
+      ]
+    },
+    {
       "text": "The plan",
       "kind": "spoken",
       "where": [
@@ -4909,6 +6836,13 @@
       ]
     },
     {
+      "text": "The remote helper stays off, as it was",
+      "kind": "text",
+      "where": [
+        "setup/lines.ts"
+      ]
+    },
+    {
       "text": "the remote's buttons",
       "kind": "text",
       "where": [
@@ -4923,6 +6857,13 @@
       ]
     },
     {
+      "text": "The rest is as it was, and nothing is broken. You can try once more.",
+      "kind": "text",
+      "where": [
+        "ui/setup/Apps.tsx"
+      ]
+    },
+    {
       "text": "The Roku did not accept that.",
       "kind": "message",
       "where": [
@@ -4930,10 +6871,31 @@
       ]
     },
     {
+      "text": "The same four digits again",
+      "kind": "text",
+      "where": [
+        "ui/Kids.tsx"
+      ]
+    },
+    {
       "text": "The setup stopped before it finished",
       "kind": "text",
       "where": [
         "setup/lines.ts"
+      ]
+    },
+    {
+      "text": "The sound goes on",
+      "kind": "text",
+      "where": [
+        "ui/Remote.tsx"
+      ]
+    },
+    {
+      "text": "The sound goes on: for songs and bhajans.",
+      "kind": "text",
+      "where": [
+        "ui/Sheets.tsx"
       ]
     },
     {
@@ -4965,6 +6927,13 @@
       ]
     },
     {
+      "text": "The time you gave is up",
+      "kind": "text",
+      "where": [
+        "ui/Kids.tsx"
+      ]
+    },
+    {
       "text": "The trial did not start",
       "kind": "text",
       "where": [
@@ -4990,7 +6959,8 @@
       "kind": "text",
       "where": [
         "ui/setup/Switch.tsx",
-        "ui/setup/Trial.tsx"
+        "ui/setup/Trial.tsx",
+        "ui/setup/Update.tsx"
       ]
     },
     {
@@ -4999,7 +6969,8 @@
       "where": [
         "app/lib/tv/remote.dart",
         "app/lib/tv/tv_link.dart",
-        "ui/Sheets.tsx"
+        "ui/Sheets.tsx",
+        "ui/setup/Apps.tsx"
       ]
     },
     {
@@ -5007,6 +6978,20 @@
       "kind": "message",
       "where": [
         "app/lib/tv/tv_client.dart"
+      ]
+    },
+    {
+      "text": "The TV asks first. Nothing else on it was changed.",
+      "kind": "text",
+      "where": [
+        "ui/Sheets.tsx"
+      ]
+    },
+    {
+      "text": "The TV asks now. Answer there, with its remote or this one.",
+      "kind": "text",
+      "where": [
+        "ui/Sheets.tsx"
       ]
     },
     {
@@ -5024,6 +7009,13 @@
       ]
     },
     {
+      "text": "The TV could lose its Wi-Fi during this. On the TV, in Settings under Network & Internet, forget the saved Wi-Fi networks and join yours again, or connect the TV by cable. Then try again.",
+      "kind": "message",
+      "where": [
+        "setup/orbit-setup.sh"
+      ]
+    },
+    {
       "text": "The TV could not do that right now.",
       "kind": "message",
       "where": [
@@ -5036,6 +7028,13 @@
       "where": [
         "app/lib/tv/brands/lg.dart",
         "tv/PhonePortal.java"
+      ]
+    },
+    {
+      "text": "The TV could not keep the name.",
+      "kind": "message",
+      "where": [
+        "tv/PhoneDesk.java"
       ]
     },
     {
@@ -5066,7 +7065,9 @@
       "where": [
         "app/lib/tv/brands/lg.dart",
         "bridge.ts",
-        "mock-setup.ts"
+        "mock-setup.ts",
+        "ui/Care.tsx",
+        "ui/Cricket.tsx"
       ]
     },
     {
@@ -5095,6 +7096,13 @@
       "kind": "message",
       "where": [
         "tv/PhonePortal.java"
+      ]
+    },
+    {
+      "text": "The TV did not open it",
+      "kind": "text",
+      "where": [
+        "ui/ShareCard.tsx"
       ]
     },
     {
@@ -5146,6 +7154,8 @@
       "where": [
         "app/lib/tv/brands/direct_link.dart",
         "ui/Help.tsx",
+        "ui/Kids.tsx",
+        "ui/Look.tsx",
         "ui/Remote.tsx"
       ]
     },
@@ -5192,10 +7202,26 @@
       ]
     },
     {
+      "text": "The TV follows {n} teams at most: the one chosen first goes.",
+      "kind": "text",
+      "where": [
+        "ui/Cricket.tsx"
+      ]
+    },
+    {
       "text": "The TV goes back to the home screen it came with. Only the home screen changes: Orbit Home and Orbit Live TV stay on the TV, and you can come back to Orbit Home from here any time.",
       "kind": "text",
       "where": [
         "ui/setup/Switch.tsx"
+      ]
+    },
+    {
+      "text": "The TV goes off in {n} min",
+      "kind": "text",
+      "where": [
+        "ui/Remote.tsx",
+        "ui/Sheets.tsx",
+        "voice/voice.ts"
       ]
     },
     {
@@ -5213,6 +7239,20 @@
       ]
     },
     {
+      "text": "The TV has no room for the picture.",
+      "kind": "message",
+      "where": [
+        "tv/PhoneDesk.java"
+      ]
+    },
+    {
+      "text": "The TV has no such input.",
+      "kind": "message",
+      "where": [
+        "tv/PhoneDesk.java"
+      ]
+    },
+    {
       "text": "The TV is asking whether this phone may put Orbit on it for a try. It is Android's own question, and it is asked only once.",
       "kind": "text",
       "where": [
@@ -5224,6 +7264,27 @@
       "kind": "text",
       "where": [
         "ui/setup/Setup.tsx"
+      ]
+    },
+    {
+      "text": "The TV is asleep",
+      "kind": "text",
+      "where": [
+        "ui/Kids.tsx"
+      ]
+    },
+    {
+      "text": "The TV is asleep: it shows this when it wakes",
+      "kind": "text",
+      "where": [
+        "ui/Sheets.tsx"
+      ]
+    },
+    {
+      "text": "The TV is asleep. Give more time",
+      "kind": "spoken",
+      "where": [
+        "ui/Kids.tsx"
       ]
     },
     {
@@ -5248,6 +7309,13 @@
       ]
     },
     {
+      "text": "The TV is closing them…",
+      "kind": "button",
+      "where": [
+        "ui/Care.tsx"
+      ]
+    },
+    {
       "text": "The TV is just as it was before the trial. You can try Orbit again, or set it up, from this app any time.",
       "kind": "text",
       "where": [
@@ -5259,6 +7327,13 @@
       "kind": "text",
       "where": [
         "ui/setup/Trial.tsx"
+      ]
+    },
+    {
+      "text": "The TV is not answering",
+      "kind": "text",
+      "where": [
+        "quick.ts"
       ]
     },
     {
@@ -5287,6 +7362,13 @@
       "kind": "text",
       "where": [
         "ui/setup/Setup.tsx"
+      ]
+    },
+    {
+      "text": "The TV is quiet: it is in its notifications",
+      "kind": "text",
+      "where": [
+        "ui/Sheets.tsx"
       ]
     },
     {
@@ -5363,6 +7445,13 @@
       ]
     },
     {
+      "text": "The TV says good night, so you don't have to",
+      "kind": "text",
+      "where": [
+        "ui/Kids.tsx"
+      ]
+    },
+    {
       "text": "The TV sent an answer Orbit cannot read.",
       "kind": "message",
       "where": [
@@ -5397,6 +7486,20 @@
       "kind": "text",
       "where": [
         "ui/setup/Switch.tsx"
+      ]
+    },
+    {
+      "text": "The TV sleeps while the children do",
+      "kind": "text",
+      "where": [
+        "ui/Kids.tsx"
+      ]
+    },
+    {
+      "text": "The TV stays on",
+      "kind": "text",
+      "where": [
+        "ui/Remote.tsx"
       ]
     },
     {
@@ -5467,7 +7570,36 @@
       "text": "The TV's address",
       "kind": "spoken",
       "where": [
+        "ui/Compat.tsx",
         "ui/Connect.tsx"
+      ]
+    },
+    {
+      "text": "The TV's app store brings Orbit, and the TV shows you one switch. No developer mode.",
+      "kind": "text",
+      "where": [
+        "ui/setup/Store.tsx"
+      ]
+    },
+    {
+      "text": "The TV's app store has the new Orbit. Its page opens on the TV.",
+      "kind": "text",
+      "where": [
+        "ui/Sheets.tsx"
+      ]
+    },
+    {
+      "text": "The TV's apps are changed",
+      "kind": "heading",
+      "where": [
+        "ui/setup/Apps.tsx"
+      ]
+    },
+    {
+      "text": "The TV's memory, and one tap to close what was left open",
+      "kind": "text",
+      "where": [
+        "ui/setup/Update.tsx"
       ]
     },
     {
@@ -5514,9 +7646,10 @@
     },
     {
       "text": "The TV's own home screen did not come back",
-      "kind": "text",
+      "kind": "message",
       "where": [
-        "setup/lines.ts"
+        "setup/lines.ts",
+        "setup/orbit-undo.sh"
       ]
     },
     {
@@ -5591,11 +7724,21 @@
       ]
     },
     {
+      "text": "The TV's storage is nearly full. Apps stop updating then: remove one you do not use, in the TV's Settings.",
+      "kind": "message",
+      "where": [
+        "setup/orbit-setup.sh",
+        "ui/Care.tsx"
+      ]
+    },
+    {
       "text": "The TV's USB debugging has to be on for this. The next screen shows how.",
       "kind": "text",
       "where": [
+        "ui/setup/Apps.tsx",
         "ui/setup/Switch.tsx",
-        "ui/setup/Undo.tsx"
+        "ui/setup/Undo.tsx",
+        "ui/setup/Update.tsx"
       ]
     },
     {
@@ -5606,10 +7749,31 @@
       ]
     },
     {
+      "text": "The update stopped",
+      "kind": "heading",
+      "where": [
+        "ui/setup/Update.tsx"
+      ]
+    },
+    {
+      "text": "The update stopped before it finished",
+      "kind": "text",
+      "where": [
+        "setup/lines.ts"
+      ]
+    },
+    {
       "text": "The volume is on the TV's own remote.",
       "kind": "text",
       "where": [
         "ui/Remote.tsx"
+      ]
+    },
+    {
+      "text": "Then the TV says good night, and only your PIN opens it again.",
+      "kind": "text",
+      "where": [
+        "ui/Kids.tsx"
       ]
     },
     {
@@ -5618,6 +7782,13 @@
       "where": [
         "mock.ts",
         "tv/PhonePortal.java"
+      ]
+    },
+    {
+      "text": "There is no picture from a phone on this TV yet.",
+      "kind": "message",
+      "where": [
+        "tv/PhoneDesk.java"
       ]
     },
     {
@@ -5653,6 +7824,7 @@
       "text": "There is nothing here.",
       "kind": "message",
       "where": [
+        "tv/PhoneDesk.java",
         "tv/PhonePortal.java"
       ]
     },
@@ -5671,6 +7843,14 @@
       ]
     },
     {
+      "text": "There is something new for your TV",
+      "kind": "heading",
+      "where": [
+        "ui/NewForTv.tsx",
+        "ui/setup/Update.tsx"
+      ]
+    },
+    {
       "text": "There were no TV backups in your Google Drive",
       "kind": "text",
       "where": [
@@ -5678,10 +7858,31 @@
       ]
     },
     {
+      "text": "They were not the same. Once more",
+      "kind": "text",
+      "where": [
+        "ui/Kids.tsx"
+      ]
+    },
+    {
+      "text": "This Apple ID is turned off in Orbit's Firebase.",
+      "kind": "message",
+      "where": [
+        "app/lib/cloud/firebase_backend.dart"
+      ]
+    },
+    {
       "text": "This backup has no record of what Orbit changed.",
       "kind": "text",
       "where": [
         "setup/backup.ts"
+      ]
+    },
+    {
+      "text": "This backup uses {size} of a Google Drive you choose",
+      "kind": "text",
+      "where": [
+        "ui/setup/Backup.tsx"
       ]
     },
     {
@@ -5720,7 +7921,21 @@
       ]
     },
     {
+      "text": "This copy of Orbit Setup cannot switch apps",
+      "kind": "text",
+      "where": [
+        "setup/lines.ts"
+      ]
+    },
+    {
       "text": "This copy of Orbit Setup cannot switch the home screen",
+      "kind": "text",
+      "where": [
+        "setup/lines.ts"
+      ]
+    },
+    {
+      "text": "This copy of Orbit Setup cannot update a TV",
       "kind": "text",
       "where": [
         "setup/lines.ts"
@@ -5731,6 +7946,13 @@
       "kind": "message",
       "where": [
         "app/lib/cloud/firebase_backend.dart"
+      ]
+    },
+    {
+      "text": "This is {make}'s rule, not a fault in Orbit",
+      "kind": "text",
+      "where": [
+        "ui/Compat.tsx"
       ]
     },
     {
@@ -5753,6 +7975,20 @@
       "kind": "text",
       "where": [
         "ui/setup/Setup.tsx"
+      ]
+    },
+    {
+      "text": "This phone as the TV's remote",
+      "kind": "text",
+      "where": [
+        "ui/Compat.tsx"
+      ]
+    },
+    {
+      "text": "This phone cannot listen right now.",
+      "kind": "message",
+      "where": [
+        "app/lib/bridge/orbit_bridge.dart"
       ]
     },
     {
@@ -5830,7 +8066,15 @@
       "text": "This TV",
       "kind": "spoken",
       "where": [
+        "ui/Compat.tsx",
         "ui/Sheets.tsx"
+      ]
+    },
+    {
+      "text": "This TV always goes back to its own home screen, so Orbit Home cannot take its place. Choose the TV on Orbit's first screen to use your phone as its remote.",
+      "kind": "message",
+      "where": [
+        "setup/orbit-setup.sh"
       ]
     },
     {
@@ -5841,10 +8085,39 @@
       ]
     },
     {
+      "text": "This TV cannot do that",
+      "kind": "text",
+      "where": [
+        "quick.ts"
+      ]
+    },
+    {
       "text": "This TV cannot do that from a phone.",
       "kind": "message",
       "where": [
-        "app/lib/tv/brands/android_tv.dart"
+        "app/lib/tv/brands/android_tv.dart",
+        "voice/voice.ts"
+      ]
+    },
+    {
+      "text": "This TV cannot keep Kids' time.",
+      "kind": "message",
+      "where": [
+        "tv/PhoneDesk.java"
+      ]
+    },
+    {
+      "text": "This TV cannot search from a phone.",
+      "kind": "message",
+      "where": [
+        "app/lib/tv/brands/brand.dart"
+      ]
+    },
+    {
+      "text": "This TV cannot switch off only its picture.",
+      "kind": "message",
+      "where": [
+        "app/lib/tv/brands/brand.dart"
       ]
     },
     {
@@ -5852,6 +8125,41 @@
       "kind": "message",
       "where": [
         "app/lib/tv/brands/direct_link.dart"
+      ]
+    },
+    {
+      "text": "This TV does not let Orbit ask. Remove Orbit OS in the TV's Settings, under Apps.",
+      "kind": "message",
+      "where": [
+        "tv/PhoneDesk.java"
+      ]
+    },
+    {
+      "text": "This TV does not list its inputs.",
+      "kind": "message",
+      "where": [
+        "app/lib/tv/brands/brand.dart"
+      ]
+    },
+    {
+      "text": "This TV has Android {version}.",
+      "kind": "text",
+      "where": [
+        "ui/setup/Choices.tsx"
+      ]
+    },
+    {
+      "text": "This TV has no app store to update Orbit from.",
+      "kind": "message",
+      "where": [
+        "tv/PhoneDesk.java"
+      ]
+    },
+    {
+      "text": "This TV has no page to change its home screen.",
+      "kind": "message",
+      "where": [
+        "tv/PhoneDesk.java"
       ]
     },
     {
@@ -5870,6 +8178,13 @@
       ]
     },
     {
+      "text": "This TV has no such layout.",
+      "kind": "message",
+      "where": [
+        "tv/PhoneDesk.java"
+      ]
+    },
+    {
       "text": "This TV only offers Wireless debugging, which Orbit Setup does not support yet.",
       "kind": "text",
       "where": [
@@ -5877,10 +8192,31 @@
       ]
     },
     {
+      "text": "This TV only takes louder and quieter from a phone.",
+      "kind": "text",
+      "where": [
+        "voice/voice.ts"
+      ]
+    },
+    {
+      "text": "This TV shows no messages from a phone.",
+      "kind": "message",
+      "where": [
+        "app/lib/tv/brands/brand.dart"
+      ]
+    },
+    {
       "text": "This TV takes the arrows from the phone from Android 13 on.",
       "kind": "message",
       "where": [
         "tv/PhonePortal.java"
+      ]
+    },
+    {
+      "text": "This TV was set up from a phone or a computer.",
+      "kind": "message",
+      "where": [
+        "tv/PhoneDesk.java"
       ]
     },
     {
@@ -5892,6 +8228,20 @@
       ]
     },
     {
+      "text": "This way the TV's ad apps stay on. Switching them off needs developer mode, now or later.",
+      "kind": "text",
+      "where": [
+        "ui/setup/Store.tsx"
+      ]
+    },
+    {
+      "text": "This works from anywhere, not only at home.",
+      "kind": "text",
+      "where": [
+        "ui/Kids.tsx"
+      ]
+    },
+    {
       "text": "This works only with a TV of another make.",
       "kind": "message",
       "where": [
@@ -5900,6 +8250,13 @@
     },
     {
       "text": "Through Google, from anywhere",
+      "kind": "text",
+      "where": [
+        "ui/Sheets.tsx"
+      ]
+    },
+    {
+      "text": "Through Orbit's cloud, from anywhere",
       "kind": "text",
       "where": [
         "ui/Sheets.tsx"
@@ -5920,6 +8277,27 @@
       ]
     },
     {
+      "text": "Time for bed",
+      "kind": "text",
+      "where": [
+        "ui/Sheets.tsx"
+      ]
+    },
+    {
+      "text": "Today's limit is reached",
+      "kind": "text",
+      "where": [
+        "ui/Kids.tsx"
+      ]
+    },
+    {
+      "text": "Tomorrow the limits are back.",
+      "kind": "text",
+      "where": [
+        "ui/Kids.tsx"
+      ]
+    },
+    {
       "text": "Too many tries. Wait a moment and try again.",
       "kind": "message",
       "where": [
@@ -5931,6 +8309,14 @@
       "kind": "message",
       "where": [
         "mock.ts",
+        "tv/PhonePortal.java"
+      ]
+    },
+    {
+      "text": "Too many wrong tries. Wait a minute and try again.",
+      "kind": "message",
+      "where": [
+        "tv/PhoneDesk.java",
         "tv/PhonePortal.java"
       ]
     },
@@ -5973,15 +8359,21 @@
       "text": "Try again",
       "kind": "button",
       "where": [
+        "ui/Care.tsx",
         "ui/Connect.tsx",
         "ui/Help.tsx",
+        "ui/Kids.tsx",
+        "ui/Look.tsx",
+        "ui/ShareCard.tsx",
         "ui/setup/Account.tsx",
+        "ui/setup/Apps.tsx",
         "ui/setup/Backup.tsx",
         "ui/setup/Install.tsx",
         "ui/setup/Setup.tsx",
         "ui/setup/Switch.tsx",
         "ui/setup/Trial.tsx",
-        "ui/setup/Undo.tsx"
+        "ui/setup/Undo.tsx",
+        "ui/setup/Update.tsx"
       ]
     },
     {
@@ -6018,6 +8410,14 @@
       "where": [
         "ui/Connect.tsx",
         "ui/Sheets.tsx"
+      ]
+    },
+    {
+      "text": "Turn on {n} apps",
+      "one": "Turn on {n} app",
+      "kind": "text",
+      "where": [
+        "ui/setup/Apps.tsx"
       ]
     },
     {
@@ -6059,6 +8459,7 @@
       "text": "Turn the TV on and check it uses the same Wi-Fi. A TV on a cable can still be found if it is on the same router.",
       "kind": "text",
       "where": [
+        "ui/Compat.tsx",
         "ui/setup/Setup.tsx"
       ]
     },
@@ -6154,6 +8555,13 @@
       ]
     },
     {
+      "text": "Typing on the TV with the phone's keyboard",
+      "kind": "text",
+      "where": [
+        "ui/Compat.tsx"
+      ]
+    },
+    {
       "text": "Undo",
       "kind": "text",
       "where": [
@@ -6212,6 +8620,13 @@
       ]
     },
     {
+      "text": "Undo Orbit OS still puts everything back as it was",
+      "kind": "text",
+      "where": [
+        "ui/setup/Apps.tsx"
+      ]
+    },
+    {
       "text": "Undo stopped",
       "kind": "heading",
       "where": [
@@ -6255,6 +8670,13 @@
       ]
     },
     {
+      "text": "Until",
+      "kind": "spoken",
+      "where": [
+        "ui/Kids.tsx"
+      ]
+    },
+    {
       "text": "Up",
       "kind": "text",
       "where": [
@@ -6262,10 +8684,74 @@
       ]
     },
     {
+      "text": "Update",
+      "kind": "text",
+      "where": [
+        "ui/setup/Update.tsx"
+      ]
+    },
+    {
+      "text": "Update Orbit on this TV",
+      "kind": "spoken",
+      "where": [
+        "ui/Sheets.tsx",
+        "ui/setup/Update.tsx"
+      ]
+    },
+    {
+      "text": "Update the TV",
+      "kind": "button",
+      "where": [
+        "ui/setup/Update.tsx"
+      ]
+    },
+    {
       "text": "Updated {ago}",
       "kind": "text",
       "where": [
         "ui/Help.tsx"
+      ]
+    },
+    {
+      "text": "Updated Orbit Home",
+      "kind": "text",
+      "where": [
+        "setup/lines.ts"
+      ]
+    },
+    {
+      "text": "Updated Orbit Live TV",
+      "kind": "text",
+      "where": [
+        "setup/lines.ts"
+      ]
+    },
+    {
+      "text": "Updating needs the home Wi-Fi",
+      "kind": "text",
+      "where": [
+        "ui/setup/Update.tsx"
+      ]
+    },
+    {
+      "text": "Updating Orbit Home",
+      "kind": "text",
+      "where": [
+        "setup/lines.ts"
+      ]
+    },
+    {
+      "text": "Updating Orbit Live TV",
+      "kind": "text",
+      "where": [
+        "setup/lines.ts"
+      ]
+    },
+    {
+      "text": "Updating Orbit on the TV",
+      "kind": "heading",
+      "where": [
+        "ui/setup/Update.tsx"
       ]
     },
     {
@@ -6358,17 +8844,33 @@
       ]
     },
     {
+      "text": "Volume {level}",
+      "kind": "text",
+      "where": [
+        "voice/voice.ts"
+      ]
+    },
+    {
       "text": "Volume down",
       "kind": "spoken",
       "where": [
-        "ui/Remote.tsx"
+        "ui/Remote.tsx",
+        "voice/voice.ts"
       ]
     },
     {
       "text": "Volume up",
       "kind": "spoken",
       "where": [
-        "ui/Remote.tsx"
+        "ui/Remote.tsx",
+        "voice/voice.ts"
+      ]
+    },
+    {
+      "text": "Volume, mute, play and sleep without opening Orbit",
+      "kind": "text",
+      "where": [
+        "quick.ts"
       ]
     },
     {
@@ -6386,6 +8888,13 @@
       ]
     },
     {
+      "text": "Waiting for Orbit on the TV",
+      "kind": "text",
+      "where": [
+        "ui/setup/Store.tsx"
+      ]
+    },
+    {
       "text": "Waiting for the TV…",
       "kind": "text",
       "where": [
@@ -6397,6 +8906,27 @@
       "kind": "text",
       "where": [
         "ui/setup/Setup.tsx"
+      ]
+    },
+    {
+      "text": "Waiting for your TV",
+      "kind": "text",
+      "where": [
+        "ui/ShareCard.tsx"
+      ]
+    },
+    {
+      "text": "Want the full Orbit OS here? It can go on a Google TV stick in this TV's HDMI port.",
+      "kind": "text",
+      "where": [
+        "ui/Compat.tsx"
+      ]
+    },
+    {
+      "text": "West Indies",
+      "kind": "text",
+      "where": [
+        "cricket.ts"
       ]
     },
     {
@@ -6414,10 +8944,25 @@
       ]
     },
     {
+      "text": "What is playing stops, and the TV goes back to Home. Apps that were closed open a little slower the next time.",
+      "kind": "text",
+      "where": [
+        "ui/Care.tsx"
+      ]
+    },
+    {
       "text": "What it keeps",
       "kind": "text",
       "where": [
         "ui/setup/Backup.tsx"
+      ]
+    },
+    {
+      "text": "What it switched off comes back on, and the TV's own home screen and settings come back. Orbit Home stays: it was on the TV before.",
+      "kind": "text",
+      "where": [
+        "ui/Sheets.tsx",
+        "ui/setup/Switch.tsx"
       ]
     },
     {
@@ -6435,6 +8980,13 @@
       ]
     },
     {
+      "text": "What should the TV do?",
+      "kind": "text",
+      "where": [
+        "voice/voice.ts"
+      ]
+    },
+    {
       "text": "What stays",
       "kind": "text",
       "where": [
@@ -6449,6 +9001,20 @@
         "ui/setup/Switch.tsx",
         "ui/setup/Trial.tsx",
         "ui/setup/Undo.tsx"
+      ]
+    },
+    {
+      "text": "What the words are for",
+      "kind": "spoken",
+      "where": [
+        "ui/Sheets.tsx"
+      ]
+    },
+    {
+      "text": "What's new",
+      "kind": "button",
+      "where": [
+        "ui/NewForTv.tsx"
       ]
     },
     {
@@ -6473,10 +9039,45 @@
       ]
     },
     {
+      "text": "Who Home greets",
+      "kind": "spoken",
+      "where": [
+        "ui/Look.tsx"
+      ]
+    },
+    {
+      "text": "Whoever is watching sees it at the top of the screen.",
+      "kind": "text",
+      "where": [
+        "ui/Sheets.tsx"
+      ]
+    },
+    {
+      "text": "Whoever opens one of these on the TV is asked for the PIN first. The TV's Settings and its app store ask too.",
+      "kind": "text",
+      "where": [
+        "ui/Kids.tsx"
+      ]
+    },
+    {
       "text": "Wi-Fi: Home network, connected",
       "kind": "text",
       "where": [
         "mock.ts"
+      ]
+    },
+    {
+      "text": "Will be switched off",
+      "kind": "text",
+      "where": [
+        "ui/setup/Apps.tsx"
+      ]
+    },
+    {
+      "text": "Will be switched on",
+      "kind": "text",
+      "where": [
+        "ui/setup/Apps.tsx"
       ]
     },
     {
@@ -6487,10 +9088,24 @@
       ]
     },
     {
+      "text": "Without opening Orbit",
+      "kind": "spoken",
+      "where": [
+        "ui/Sheets.tsx"
+      ]
+    },
+    {
       "text": "Woken at every start",
       "kind": "heading",
       "where": [
         "setup/catalog.json"
+      ]
+    },
+    {
+      "text": "Works on this TV",
+      "kind": "spoken",
+      "where": [
+        "ui/Compat.tsx"
       ]
     },
     {
@@ -6666,6 +9281,7 @@
       "text": "Your account",
       "kind": "text",
       "where": [
+        "ui/Sheets.tsx",
         "ui/setup/Install.tsx"
       ]
     },
@@ -6691,6 +9307,20 @@
       ]
     },
     {
+      "text": "Your Apple Account",
+      "kind": "text",
+      "where": [
+        "ui/setup/Account.tsx"
+      ]
+    },
+    {
+      "text": "Your apps on a curve, and the light in the middle",
+      "kind": "text",
+      "where": [
+        "ui/Look.tsx"
+      ]
+    },
+    {
       "text": "Your Google account, and everything else in your Google Drive",
       "kind": "text",
       "where": [
@@ -6712,9 +9342,17 @@
       ]
     },
     {
-      "text": "Your name",
-      "kind": "text",
+      "text": "Your message",
+      "kind": "spoken",
       "where": [
+        "ui/Sheets.tsx"
+      ]
+    },
+    {
+      "text": "Your name",
+      "kind": "spoken",
+      "where": [
+        "ui/Sheets.tsx",
         "ui/setup/Install.tsx"
       ]
     },
@@ -6747,10 +9385,38 @@
       ]
     },
     {
+      "text": "Your Orbit account: the sign-in Orbit keeps for this Apple Account",
+      "kind": "text",
+      "where": [
+        "ui/setup/Account.tsx"
+      ]
+    },
+    {
       "text": "Your Orbit account: the sign-in Orbit keeps for this Google account",
       "kind": "text",
       "where": [
         "ui/setup/Account.tsx"
+      ]
+    },
+    {
+      "text": "Your own photo behind Home, and four layouts",
+      "kind": "text",
+      "where": [
+        "ui/setup/Update.tsx"
+      ]
+    },
+    {
+      "text": "Your photo",
+      "kind": "text",
+      "where": [
+        "ui/Look.tsx"
+      ]
+    },
+    {
+      "text": "Your PIN",
+      "kind": "text",
+      "where": [
+        "ui/Kids.tsx"
       ]
     },
     {
@@ -6771,6 +9437,7 @@
       "text": "Your TV",
       "kind": "heading",
       "where": [
+        "ui/Compat.tsx",
         "ui/Connect.tsx",
         "ui/Remote.tsx",
         "ui/setup/Choices.tsx",
@@ -6808,6 +9475,20 @@
       ]
     },
     {
+      "text": "Your TV greets you by name.",
+      "kind": "text",
+      "where": [
+        "ui/setup/Install.tsx"
+      ]
+    },
+    {
+      "text": "Your TV has the new Orbit",
+      "kind": "heading",
+      "where": [
+        "ui/setup/Update.tsx"
+      ]
+    },
+    {
       "text": "Your TV is ready",
       "kind": "heading",
       "where": [
@@ -6822,6 +9503,13 @@
       ]
     },
     {
+      "text": "Your TV with {layout}",
+      "kind": "spoken",
+      "where": [
+        "ui/Look.tsx"
+      ]
+    },
+    {
       "text": "Your TV: Orbit OS stays on it and keeps working on the home Wi-Fi. It is no longer reachable from anywhere.",
       "kind": "text",
       "where": [
@@ -6833,6 +9521,13 @@
       "kind": "text",
       "where": [
         "setup/catalog.json"
+      ]
+    },
+    {
+      "text": "Zimbabwe",
+      "kind": "text",
+      "where": [
+        "cricket.ts"
       ]
     }
   ]

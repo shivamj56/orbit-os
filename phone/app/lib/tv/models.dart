@@ -34,6 +34,8 @@ class FoundTv {
     this.named = false,
     this.kind = kOrbitKind,
     this.model,
+    this.software,
+    this.inches,
   });
 
   /// The TV's own name from its mDNS advert ("Family room"), or "TV" when only the address scan saw it.
@@ -51,15 +53,21 @@ class FoundTv {
   /// The model, when the TV says it.
   final String? model;
 
+  /// The version of the TV's system and the screen's diagonal in inches, when the TV says them.
+  final String? software;
+  final int? inches;
+
   String get key => '$address:$port';
 
-  /// A TV with Orbit OS keeps the shape it always had; another make adds its `kind` (and `model` when known).
+  /// A TV with Orbit OS keeps the shape it always had; another make adds its `kind` (and what else it says of itself).
   Map<String, Object?> toJson() => {
     'name': name,
     'address': address,
     'port': port,
     if (kind != kOrbitKind) 'kind': kind,
     if (model != null) 'model': model,
+    if (software != null) 'software': software,
+    if (inches != null) 'inches': inches,
   };
 
   @override
@@ -70,10 +78,12 @@ class FoundTv {
       other.port == port &&
       other.named == named &&
       other.kind == kind &&
-      other.model == model;
+      other.model == model &&
+      other.software == software &&
+      other.inches == inches;
 
   @override
-  int get hashCode => Object.hash(name, address, port, named, kind, model);
+  int get hashCode => Object.hash(name, address, port, named, kind, model, software, inches);
 
   @override
   String toString() => 'FoundTv($name, $key)';

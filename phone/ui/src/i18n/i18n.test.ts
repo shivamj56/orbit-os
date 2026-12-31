@@ -66,6 +66,15 @@ describe("t, tn, tm, rich", () => {
     expect(tn(1200, "{n} app", "{n} apps")).toBe("1,200 apps");
   });
 
+  it("Wi-Fi stays on one line, in the page's own words, a translation's and a message's", () => {
+    const whole = "Wi-\u2060Fi";
+    expect(t("Home Wi-Fi")).toBe(`Home ${whole}`);
+    expect(tm("Join the Wi-Fi.")).toBe(`Join the ${whole}.`);
+    useCatalogForTest("fr", { "Home Wi-Fi": "Wi-Fi de la maison", "{n} TV on this Wi-Fi": "{n} TV sur ce Wi-Fi" });
+    expect(t("Home Wi-Fi")).toBe(`${whole} de la maison`);
+    expect(tn(2, "{n} TV on this Wi-Fi", "{n} TVs on this Wi-Fi")).toBe(`2 TVs on this ${whole}`);
+  });
+
   it("a language's own words, values in its own places", () => {
     useCatalogForTest("ja", { "Connect to {name}": "{name}に接続" });
     expect(t("Connect to {name}", { name: "寝室" })).toBe("寝室に接続");
@@ -105,6 +114,12 @@ describe("t, tn, tm, rich", () => {
     useCatalogForTest("de", {});
     expect(num(1234.5, { maximumFractionDigits: 1 })).toBe("1.234,5");
     expect(list(["A", "B", "C"], "and")).toBe("A, B und C");
+    expect(list(["A", "B", "C"])).toBe("A, B, C");
+    // Names of apps would run together: "YouTube Kids Netflix Prime Video".
+    for (const { code } of LANGUAGES) {
+      useCatalogForTest(code, {});
+      expect(list(["YouTube Kids", "Netflix", "Prime Video"]), code).toMatch(/^YouTube Kids[^\w]*[^\s\w][^\w]*Netflix[^\w]*[^\s\w][^\w]*Prime Video$/u);
+    }
     useCatalogForTest("ar", {});
     expect(num(42)).toBe("42");
   });
@@ -114,7 +129,7 @@ describe("t, tn, tm, rich", () => {
 
 // Read through Vite (as the app's own build would), so this file needs no Node types.
 const locales = import.meta.glob<Catalog>("../../public/locales/*.json", { eager: true, import: "default" });
-const sourceFile = import.meta.glob<{ texts: { text: string; one?: string }[] }>("../../i18n/source.json", { eager: true, import: "default" });
+const sourceFile = import.meta.glob<{ texts: { text: string; one?: string; kind: string }[] }>("../../i18n/source.json", { eager: true, import: "default" });
 const source = Object.values(sourceFile)[0];
 const english = new Map(source.texts.map((e) => [e.text, e]));
 const marks = (s: string) => [...s.matchAll(/\{\w+\}|<\/?\w+>/g)].map((m) => m[0]).sort();
@@ -158,6 +173,53 @@ describe.each(files)("public/locales/%s", (file) => {
       }
     }
     expect(wrong).toEqual([]);
+  });
+});
+
+describe("a message, in the languages people have", () => {
+  const inLanguage = (code: string) => useCatalogForTest(code, locales[`../../public/locales/${code}.json`]);
+  const NOT_THERE = "Is the TV on, and the phone on the home Wi-Fi?";
+
+  it("says that the TV does not answer in each of them, with no English left and no word of another text in it", () => {
+    for (const file of files) {
+      const code = file.replace(/\.json$/, "");
+      inLanguage(code);
+      for (const name of ["Family room", "The TV"]) {
+        expect(tm(`${name} is not answering. Is it on, and is the phone on the home Wi-Fi?`), code).toBe(t(NOT_THERE));
+        expect(tm(`${name} is not online. Is it on?`), code).toBe(t("The TV is not online. Is it on?"));
+        expect(tm(`${name} is not answering. Is it on?`), code).toBe(t("The TV did not answer. Is it on?"));
+      }
+      expect(t(NOT_THERE), code).not.toBe(NOT_THERE);
+    }
+    useCatalogForTest("en", {});
+    expect(tm("Family room is not online. Is it on?")).toBe("Family room is not online. Is it on?");
+  });
+
+  it("stays as it is when it is said already: Dutch \"of\" is no \"{step} of {total}\"", () => {
+    inLanguage("nl");
+    const once = t("Orbit cannot reach the TV. Check that it is on, on this Wi-Fi, and that USB debugging is on.");
+    expect(once).toContain(" of ");
+    expect(tm(once)).toBe(once);
+    inLanguage("vi");
+    const comma = t("This TV only offers Wireless debugging, which Orbit Setup does not support yet.");
+    expect(tm(comma)).toBe(comma);
+  });
+
+  it("still finds every message from outside that has a value in it", () => {
+    inLanguage("de");
+    const withValue = source.texts.filter((e) => e.kind === "message" && e.text.includes("{"));
+    expect(withValue.length).toBeGreaterThan(5);
+    for (const { text } of withValue) {
+      const vars = Object.fromEntries([...text.matchAll(/\{(\w+)\}/g)].map((m) => [m[1], "42"]));
+      expect(tm(text.replace(/\{\w+\}/g, "42")), text).toBe(t(text, vars));
+    }
+  });
+
+  it("leaves an app's name alone, whatever words are in it", () => {
+    for (const file of files) {
+      inLanguage(file.replace(/\.json$/, ""));
+      for (const name of ["Voice of America", "Fast, Free TV", "Two apps"]) expect(tm(name), file).toBe(name);
+    }
   });
 });
 

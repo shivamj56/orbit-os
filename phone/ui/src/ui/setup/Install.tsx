@@ -6,8 +6,12 @@ import {
   NAME_MAX,
   back,
   closeSetup,
+  connectLabel,
+  connectThroughGoogle,
   continueFromInstall,
   finishName,
+  knownUndo,
+  olderAndroid,
   openRemote,
   setCloseDev,
   setName,
@@ -23,10 +27,12 @@ import {
 import { installRows, whatStopped, type Row } from "../../setup/lines";
 import { disabledByRecord } from "../../setup/plan";
 import { LINKS, openLink } from "../../links";
+import { cloudOn, reaches } from "../../signin";
 import { useWorld } from "../../store";
-import { GoogleMark } from "../Connect";
 import * as I from "../icons";
+import { SetupSignIn } from "../SignIn";
 import { BackupCard } from "./Backup";
+import { reachedAsRemote } from "./shared";
 import { Brand, Card, DoneMark, Lead, Primary, Quiet, Rise, Screen, SectionLabel, Spinner, StepBar, Switch, TextButton, Title, ease } from "./parts";
 import { t, tn, tm, rich, mark } from "../../i18n";
 
@@ -100,7 +106,8 @@ export function Ring({ value, sub, label }: { value: number; sub: string; label?
       </svg>
       <div className="relative flex flex-col items-center gap-0.5">
         <motion.span className="tabular font-display text-[46px] font-medium tracking-[-1px]">{label ?? text}</motion.span>
-        <span className="text-[13px] text-mist">{sub}</span>
+        {/* Two lines where a language needs them, inside the ring. */}
+        <span className="max-w-[66%] text-center text-[13px] leading-tight text-balance text-mist">{sub}</span>
       </div>
     </div>
   );
@@ -145,7 +152,8 @@ export function StepRow({ row }: { row: Row }) {
 export function Installing() {
   const f = useSetup();
   const now = useNow(1000, !f.run.done);
-  const rows = installRows(f.run, f.disableCount);
+  const { phone } = useWorld();
+  const rows = installRows(f.run, f.disableCount, phone.liveTv, !olderAndroid(f));
   const done = f.run.done?.ok === true;
   const trouble = done ? rows.filter((r) => r.state === "fail") : [];
   const name = tvName(f);
@@ -193,8 +201,14 @@ export function Failed() {
   const f = useSetup();
   const name = tvName(f);
   const stopped = whatStopped(f.run, "install", f.disableCount);
+  // Nothing changes before the check went well. What the script says until then is about this TV, and what to do about it.
+  // The same goes for a file that the TV would not take (no room for it, say): then nothing has started.
+  const refused = !!f.runError && f.pushed < 1 && f.runError !== "The connection to the TV closed.";
+  const untouched = refused || (!f.runError && f.run.order.every((id) => id === "check"));
+  // Such a TV stops every time (setup/tv/orbit-setup.sh, may_take_home): the way on is the phone as its remote.
+  const never = untouched && /^This TV always goes back/.test(stopped.detail || stopped.text);
   const switchedOff = disabledByRecord(f.run.undo).length;
-  const canPutBack = !f.runError && (f.run.undo.length > 0 || !!f.record);
+  const canPutBack = !f.runError && (f.run.undo.length > 0 || knownUndo(f).length > 0);
   return (
     <Screen label={t("Setup stopped")}>
       <StepBar step={6} onBack={back} />
@@ -206,23 +220,29 @@ export function Failed() {
       <Rise className="mt-[18px] flex flex-col gap-2.5">
         <Title>{t("Setup stopped")}</Title>
         <Lead>
-          {f.runError
+          {f.runError && !refused
             ? t("The connection to the TV closed before the setup finished. Nothing is broken.")
-            : name === "your TV"
-              ? t("Nothing is broken: the TV still has its own home screen.")
-              : t("Nothing is broken: {tv} still has its own home screen.", { tv: name })}
+            : untouched
+              ? t("{tv}. Nothing has changed on the TV yet.", { tv: name === "your TV" ? t("Your TV") : name })
+              : name === "your TV"
+                ? t("Nothing is broken: the TV still has its own home screen.")
+                : t("Nothing is broken: {tv} still has its own home screen.", { tv: name })}
           {!f.runError && switchedOff > 0 ? " " + t("Some apps were already switched off; Put back what changed switches them on again.") : ""}
         </Lead>
       </Rise>
       <Rise className="mt-5">
         <Card className="p-4">
           <SectionLabel>{t("What stopped")}</SectionLabel>
-          <p className="mt-2 text-[15px] leading-snug text-snow">{tm(f.runError ?? stopped.text)}</p>
-          {!f.runError && stopped.detail && <p className="mt-1 text-[13px] leading-snug text-mist">{t("The TV said: {why}", { why: tm(stopped.detail) })}</p>}
+          <p className="mt-2 text-[15px] leading-snug text-snow">{tm(f.runError ?? ((untouched && stopped.detail) || stopped.text))}</p>
+          {!f.runError && !untouched && stopped.detail && <p className="mt-1 text-[13px] leading-snug text-mist">{t("The TV said: {why}", { why: tm(stopped.detail) })}</p>}
         </Card>
       </Rise>
       <Rise className="mt-auto flex flex-col gap-2.5 pt-6">
-        <Primary onPress={tryAgain}>{f.runError ? t("Connect and try again") : t("Try again")}</Primary>
+        {never ? (
+          <Primary onPress={connectThroughGoogle}>{connectLabel(name)}</Primary>
+        ) : (
+          <Primary onPress={tryAgain}>{f.runError ? t("Connect and try again") : t("Try again")}</Primary>
+        )}
         {canPutBack && <Quiet onPress={undoHere}>{t("Put back what changed")}</Quiet>}
         <TextButton tone="mist" onPress={closeSetup}>
           {t("Close")}
@@ -250,14 +270,24 @@ export function tvGreeting(now: Date, name: string): { title: string; line: stri
 
 export function You() {
   const f = useSetup();
-  const { account } = useWorld();
+  const { account, phone } = useWorld();
+  // The account is offered here as the way to the TV from anywhere, so only for a TV that is linked already: the Orbit Home
+  // that setup puts on a TV shows no link code. Else, and in a build of the app without the cloud, the step is the name alone.
+  const withCloud = cloudOn(account, phone) && reaches(account);
   const greeting = tvGreeting(new Date(), f.name.trim());
+  const privacy = (
+    <TextButton className="-ml-3 flex items-center gap-1.5 self-start text-[13.5px]" onPress={() => openLink(LINKS.privacy)}>
+      {t("Privacy policy")}{" "}<I.External size={14} />
+    </TextButton>
+  );
   return (
-    <Screen label={t("Your name and account")}>
+    <Screen label={withCloud ? t("Your name and account") : t("Your name")}>
       <StepBar step={7} />
       <Rise className="mt-5 flex flex-col gap-2">
         <Title>{t("Make it yours")}</Title>
-        <Lead>{t("Your TV greets you by name, and your account lets this phone reach the TV from anywhere.")}</Lead>
+        <Lead>
+          {withCloud ? t("Your TV greets you by name, and your account lets this phone reach the TV from anywhere.") : t("Your TV greets you by name.")}
+        </Lead>
       </Rise>
       <Rise className="mt-[18px]">
         <div className="relative flex h-[122px] flex-col items-center justify-center gap-1.5 overflow-hidden rounded-2xl border border-white/12 bg-night-screen px-4" aria-label={t("On your TV: {title}", { title: greeting.title })}>
@@ -287,38 +317,43 @@ export function You() {
           className="h-[52px] rounded-[14px] border border-white/14 bg-white/5 px-4 text-[16px] text-snow placeholder:text-slate focus:border-cyan focus:shadow-[0_0_0_3px_rgba(116,209,255,0.18)] focus:outline-none"
         />
       </Rise>
-      <Rise className="mt-[22px] flex flex-col gap-2">
-        <span className="text-[14px] font-semibold text-haze">{t("Your account")}</span>
-        {account.signedIn ? (
-          <div className="setup-card flex min-h-[52px] items-center gap-3 rounded-[16px] px-4 py-2.5">
-            <DoneMark size={26} />
-            <span className="min-w-0 flex-1 text-[14px] text-haze">
-              {rich(t("Signed in as {email}"), { email: <span className="break-all text-snow">{account.email}</span> })}
-            </span>
-          </div>
-        ) : (
-          <motion.button
-            type="button"
-            onClick={signIn}
-            disabled={f.signingIn}
-            whileTap={{ scale: 0.97 }}
-            className="flex h-[52px] items-center justify-center gap-2.5 rounded-[16px] border border-white/14 bg-white/6 text-[16px] font-semibold text-snow disabled:opacity-60"
-          >
-            {f.signingIn ? <Spinner size={18} /> : <GoogleMark />}
-            <span>{f.signingIn ? t("Opening Google") : t("Continue with Google")}</span>
-          </motion.button>
-        )}
-        {f.signInError ? (
-          <p role="alert" className="text-[13px] leading-snug text-rose">
-            {tm(f.signInError)}
-          </p>
-        ) : (
-          !account.signedIn && <p className="text-[13px] leading-snug text-dusk">{t("Google gives Orbit your email, so there is nothing to type. You can also do it later in Settings.")}</p>
-        )}
-        <TextButton className="-ml-3 flex items-center gap-1.5 self-start text-[13.5px]" onPress={() => openLink(LINKS.privacy)}>
-          {t("Privacy policy")}{" "}<I.External size={14} />
-        </TextButton>
-      </Rise>
+      {withCloud ? (
+        <Rise className="mt-[22px] flex flex-col gap-2">
+          <span className="text-[14px] font-semibold text-haze">{t("Your account")}</span>
+          {account.signedIn ? (
+            <div className="setup-card flex min-h-[52px] items-center gap-3 rounded-[16px] px-4 py-2.5">
+              <DoneMark size={26} />
+              <span className="min-w-0 flex-1 text-[14px] text-haze">
+                {rich(account.provider === "apple" ? t("Signed in with Apple as {email}") : t("Signed in as {email}"), { email: <span className="break-all text-snow">{account.email}</span> })}
+              </span>
+            </div>
+          ) : (
+            <SetupSignIn
+              ways={phone.signIn}
+              busy={f.signingIn}
+              onPress={signIn}
+              size="h-[52px] rounded-[16px] text-[16px] font-semibold"
+              alone={{ className: "border border-white/14 bg-white/6 text-snow", dark: false }}
+            />
+          )}
+          {f.signInError ? (
+            <p role="alert" className="text-[13px] leading-snug text-rose">
+              {tm(f.signInError)}
+            </p>
+          ) : (
+            !account.signedIn && (
+              <p className="text-[13px] leading-snug text-dusk">
+                {phone.signIn.includes("apple")
+                  ? t("Apple or Google gives Orbit your email, so there is nothing to type. You can also do it later in Settings.")
+                  : t("Google gives Orbit your email, so there is nothing to type. You can also do it later in Settings.")}
+              </p>
+            )
+          )}
+          {privacy}
+        </Rise>
+      ) : (
+        <Rise className="mt-2 flex flex-col">{privacy}</Rise>
+      )}
       <Rise className="mt-auto flex flex-col gap-2 pt-6">
         <Primary onPress={finishName} busy={f.nameBusy}>
           {f.nameBusy ? t("Sending your name") : t("Finish")}
@@ -342,10 +377,13 @@ export function You() {
 
 export function Ready() {
   const f = useSetup();
-  const { account, status } = useWorld();
+  const { account, status, phone } = useWorld();
   const name = tvName(f);
   const shown = name === "your TV" ? "Your TV" : name;
   const linked = account.tvLinked;
+  // Before Android 13 the phone is not its Orbit remote; it may be its remote still, through Google's own.
+  const older = !!olderAndroid(f);
+  const driving = reachedAsRemote(f, status);
   return (
     <Screen label={t("Your TV is ready")} top={28}>
       <Brand
@@ -353,26 +391,28 @@ export function Ready() {
           <span className="flex min-w-0 items-center gap-1.5 rounded-xl border border-sage/30 bg-sage/10 px-2.5 py-1.5 text-[12.5px] text-[#bff1db]">
             <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-sage" />
             <span className="truncate">
-              {shown === "Your TV" ? t("Your TV") : shown} · {linked ? t("linked") : status.state === "connected" ? t("connected") : t("set up")}
+              {shown === "Your TV" ? t("Your TV") : shown} · {older ? (driving ? t("connected") : t("set up")) : linked ? t("linked") : status.state === "connected" ? t("connected") : t("set up")}
             </span>
           </span>
         }
       />
       <Rise className="mt-[26px]">
-        <HomePreview name={f.name.trim()} />
+        <HomePreview name={f.name.trim()} tiles={phone.liveTv ? TILES : TILES.filter((tile) => tile.label !== "Live TV")} />
       </Rise>
       <Rise className="mt-6 flex flex-col gap-2">
         <Title size={32} className="tracking-[-0.6px]">
           {t("Your TV is ready")}
         </Title>
         <Lead>
-          {shown === "Your TV"
-            ? linked
-              ? t("Orbit OS is on your TV, and this phone is its remote, at home or away.")
-              : t("Orbit OS is on your TV, and this phone is its remote.")
-            : linked
-              ? t("Orbit OS is on {tv}, and this phone is its remote, at home or away.", { tv: shown })
-              : t("Orbit OS is on {tv}, and this phone is its remote.", { tv: shown })}
+          {older
+            ? t("Orbit OS is on the TV.")
+            : shown === "Your TV"
+              ? linked
+                ? t("Orbit OS is on your TV, and this phone is its remote, at home or away.")
+                : t("Orbit OS is on your TV, and this phone is its remote.")
+              : linked
+                ? t("Orbit OS is on {tv}, and this phone is its remote, at home or away.", { tv: shown })
+                : t("Orbit OS is on {tv}, and this phone is its remote.", { tv: shown })}
         </Lead>
       </Rise>
       <Rise className="mt-5">
@@ -388,18 +428,22 @@ export function Ready() {
         <BackupCard />
       </Rise>
       <Rise className="mt-3.5 flex flex-col gap-2.5 px-1 pt-1">
-        <div className="flex items-start gap-3">
-          <I.Gear size={20} className="mt-px shrink-0 text-ice" />
-          <span className="text-[14px] leading-[1.45] text-haze">{t("The remote's Settings button opens the Control Center")}</span>
-        </div>
-        <div className="flex items-start gap-3">
-          <I.Channels size={20} className="mt-px shrink-0 text-lilac" />
-          <span className="text-[14px] leading-[1.45] text-haze">{t("Live TV is the first tile on Home")}</span>
-        </div>
+        {!older && (
+          <div className="flex items-start gap-3">
+            <I.Gear size={20} className="mt-px shrink-0 text-ice" />
+            <span className="text-[14px] leading-[1.45] text-haze">{t("The remote's Settings button opens the Control Center")}</span>
+          </div>
+        )}
+        {phone.liveTv && (
+          <div className="flex items-start gap-3">
+            <I.Channels size={20} className="mt-px shrink-0 text-lilac" />
+            <span className="text-[14px] leading-[1.45] text-haze">{t("Live TV is the first tile on Home")}</span>
+          </div>
+        )}
       </Rise>
       <Rise className="mt-auto flex flex-col gap-1.5 pt-6">
         <Primary onPress={openRemote} busy={f.closing}>
-          {t("Open the remote")}
+          {older && !driving ? t("Done") : t("Open the remote")}
         </Primary>
         <TextButton tone="mist" onPress={undoHere} disabled={f.closing}>
           {t("Undo everything on this TV")}
@@ -409,7 +453,12 @@ export function Ready() {
   );
 }
 
-const TILES: { label: string; tint: [string, string] }[] = [
+interface Tile {
+  label: string;
+  tint: [string, string];
+}
+
+const TILES: Tile[] = [
   // Neutral names: this preview is in store screenshots and the demo, so no other company's apps are on it.
   { label: mark("Live TV"), tint: ["#b86bff", "#2a0b52"] },
   { label: mark("Movies"), tint: ["#ff5a4e", "#5a0f12"] },
@@ -419,8 +468,8 @@ const TILES: { label: string; tint: [string, string] }[] = [
   { label: mark("Apps"), tint: ["#34a853", "#0b2f19"] },
 ];
 
-/** Orbit Home as the TV now shows it: the greeting over the curved row, Live TV first. */
-function HomePreview({ name }: { name: string }) {
+/** Orbit Home as the TV now shows it: the greeting over the curved row, Live TV first where it was installed. */
+function HomePreview({ name, tiles }: { name: string; tiles: Tile[] }) {
   const greeting = tvGreeting(new Date(), name);
   const focus = 1;
   return (
@@ -433,7 +482,7 @@ function HomePreview({ name }: { name: string }) {
           {greeting.line}
         </div>
         <div className="absolute inset-x-0 top-[44%] h-[34%]">
-          {TILES.map((tile, i) => {
+          {tiles.map((tile, i) => {
             const d = i - focus;
             return (
               <motion.div
@@ -452,7 +501,7 @@ function HomePreview({ name }: { name: string }) {
           })}
         </div>
         <div className="absolute inset-x-0 top-[84%] text-center font-display text-white" style={{ fontSize: "3cqw" }}>
-          {TILES[focus].label}
+          {t(tiles[focus].label)}
         </div>
       </div>
     </div>

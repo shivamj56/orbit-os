@@ -12,6 +12,7 @@ export interface GlobeTarget {
 let phase: IntroPhase = "done";
 const targets = new Set<GlobeTarget>();
 const waiting = new Set<() => void>();
+const after = new Set<() => void>();
 
 export const introPhase = () => phase;
 
@@ -31,6 +32,15 @@ export function introHands() {
 export function introEnds() {
   if (phase === "playing") introHands();
   phase = "done";
+  after.forEach((f) => f());
+  after.clear();
+}
+
+/** Runs `f` once the intro is over (at once when none plays). Returns the way to call it off. */
+export function whenIntroDone(f: () => void): () => void {
+  if (phase === "done") f();
+  else after.add(f);
+  return () => after.delete(f);
 }
 
 /**

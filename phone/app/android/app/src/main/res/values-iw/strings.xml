@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="quick_widget">עוצמת קול, השתקה, הפעלה ושינה בלי לפתוח את Orbit</string>
+    <string name="quick_open">פתיחת השלט</string>
+    <string name="quick_choose">בחרו את הטלוויזיה שלכם ב-Orbit</string>
+    <string name="quick_no_tv">פתחו את Orbit כדי לשייך את הטלוויזיה שוב</string>
+    <string name="quick_away">הטלוויזיה לא עונה</string>
+    <string name="quick_cannot">הטלוויזיה הזו לא יכולה לעשות את זה</string>
+    <string name="volume_down">הנמכת עוצמת הקול</string>
+    <string name="mute">השתקה</string>
+    <string name="volume_up">הגברת עוצמת הקול</string>
+    <string name="play">הפעלה או השהיה</string>
+    <string name="sleep">שינה</string>
+</resources>

@@ -25,6 +25,17 @@ export function normalize(q: Quat): Quat {
   return [q[0] / l, q[1] / l, q[2] / l, q[3] / l];
 }
 
+/**
+ * The globe after a finger rolled its surface by (dx, dy) px, on a globe `radius` px large. While the page has no room for
+ * it (the keyboard is up on a small phone, just after the TV's code was typed) its radius is 0: it stays as it is, since
+ * dividing by that would leave it without a direction for good.
+ */
+export function rolled(q: Quat, dx: number, dy: number, radius: number): Quat {
+  const len = Math.hypot(dx, dy);
+  if (len < 1e-4 || !(radius > 0)) return q;
+  return normalize(multiply(axisAngle(dy, dx, 0, len / radius), q));
+}
+
 /** The inverse rotation (view to globe) as a column-major mat3, what the shader needs to find lat/long under a pixel. */
 export function inverseMat3(q: Quat, out: Float32Array): Float32Array {
   const [x, y, z, w] = [-q[0], -q[1], -q[2], q[3]];

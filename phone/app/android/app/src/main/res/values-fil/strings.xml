@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="quick_widget">Volume, mute, play at tulog nang hindi binubuksan ang Orbit</string>
+    <string name="quick_open">Buksan ang remote</string>
+    <string name="quick_choose">Piliin ang TV mo sa Orbit</string>
+    <string name="quick_no_tv">Buksan ang Orbit para i-pair ulit ang TV</string>
+    <string name="quick_away">Hindi sumasagot ang TV</string>
+    <string name="quick_cannot">Hindi iyan magagawa ng TV na ito</string>
+    <string name="volume_down">Hinaan ang volume</string>
+    <string name="mute">I-mute</string>
+    <string name="volume_up">Lakasan ang volume</string>
+    <string name="play">I-play o i-pause</string>
+    <string name="sleep">Matulog</string>
+</resources>

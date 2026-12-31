@@ -268,3 +268,76 @@ export function normalUndoLine(raw: string): string | null {
 export function disabledByRecord(undo: readonly string[]): string[] {
   return undo.map((l) => /^enable ([A-Za-z][\w.]*)\s*$/.exec(l)?.[1]).filter((p): p is string => !!p);
 }
+
+/**
+ * Which of Orbit's own apps Undo takes off the TV: only what setup put there. An Orbit Home from the TV's app store was there
+ * before and stays, and a TV that was set up from an iPhone never had Orbit Live TV.
+ */
+export function comesOff(undo: readonly string[]): { home: boolean; live: boolean } {
+  const has = (packages: RegExp) => undo.some((l) => packages.test(l.trim()));
+  return { home: has(/^uninstall (com\.gathin\.tvhome|dev\.shiv\.orbit\.home)$/), live: has(/^uninstall (com\.gathin\.livetv|dev\.shiv\.orbit\.live)$/) };
+}
+
+// ---- the apps of a TV that is set up, to switch at any time ----
+
+export interface TvApp {
+  pkg: string;
+  label: string;
+  on: boolean;
+}
+
+export interface TvAppGroup {
+  id: string;
+  label: string;
+  about: string;
+  items: TvApp[];
+}
+
+/**
+ * The apps a person may switch on a TV that is set up: those of the catalog that are on it, but for the stock home
+ * screen (switching that is its own thing). One that is off is listed only when the record says Orbit switched it off;
+ * orbit-setup.sh keeps to the same rule.
+ */
+export function appsOnTv(input: {
+  catalog: Catalog;
+  enabled: Iterable<string>;
+  disabled: Iterable<string>;
+  undo: readonly string[];
+  model?: string | null;
+}): TvAppGroup[] {
+  const { catalog } = input;
+  const on = new Set(input.enabled);
+  const off = new Set(input.disabled);
+  const ours = new Set(disabledByRecord(input.undo));
+  const may = (pkg: string) =>
+    isSwitchable(catalog, pkg) && !catalog.groups[catalog.packages[pkg].group].requiredWithHome && (off.has(pkg) ? ours.has(pkg) : on.has(pkg));
+  // A together pair moves as one: when one of the two may not move, neither is listed.
+  const stuck = new Set<string>();
+  for (const pair of pairsOf(catalog, input.model)) {
+    const here = pair.filter((p) => on.has(p) || off.has(p));
+    if (here.length > 1 && !here.every(may)) here.forEach((p) => stuck.add(p));
+  }
+  return Object.entries(catalog.groups)
+    .map(([id, group]) => ({
+      id,
+      label: group.label,
+      about: group.about,
+      items: Object.entries(catalog.packages)
+        .filter(([pkg, entry]) => entry.group === id && may(pkg) && !stuck.has(pkg))
+        .map(([pkg, entry]) => ({ pkg, label: entry.label, on: !off.has(pkg) })),
+    }))
+    .filter((g) => g.items.length > 0);
+}
+
+/** What a person wants of the apps, by package (true: on). A package's together partners go the same way. */
+export function wantApp(wanted: Record<string, boolean>, pairs: string[][], pkg: string, on: boolean): Record<string, boolean> {
+  const next = { ...wanted, [pkg]: on };
+  for (const pair of pairs) if (pair.includes(pkg)) for (const p of pair) next[p] = on;
+  return next;
+}
+
+/** off.txt and on.txt: only what differs from how the TV is now. */
+export function appChanges(groups: TvAppGroup[], wanted: Record<string, boolean>): { off: string[]; on: string[] } {
+  const moved = groups.flatMap((g) => g.items).filter((i) => i.pkg in wanted && wanted[i.pkg] !== i.on);
+  return { off: moved.filter((i) => i.on).map((i) => i.pkg), on: moved.filter((i) => !i.on).map((i) => i.pkg) };
+}

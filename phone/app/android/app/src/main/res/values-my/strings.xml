@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="quick_widget">Orbit ကို မဖွင့်ဘဲ အသံ၊ အသံပိတ်ခြင်း၊ ဖွင့်ခြင်းနှင့် အိပ်ခြင်း</string>
+    <string name="quick_open">အဝေးထိန်းကို ဖွင့်ရန်</string>
+    <string name="quick_choose">Orbit တွင် သင့်တီဗွီကို ရွေးပါ</string>
+    <string name="quick_no_tv">တီဗွီကို ပြန်တွဲရန် Orbit ကို ဖွင့်ပါ</string>
+    <string name="quick_away">တီဗွီက မတုံ့ပြန်ပါ</string>
+    <string name="quick_cannot">ဤတီဗွီက ထိုအရာ မလုပ်နိုင်ပါ</string>
+    <string name="volume_down">အသံလျှော့ရန်</string>
+    <string name="mute">အသံပိတ်ရန်</string>
+    <string name="volume_up">အသံတိုးရန်</string>
+    <string name="play">ဖွင့်ရန် သို့မဟုတ် ခဏရပ်ရန်</string>
+    <string name="sleep">အိပ်ရန်</string>
+</resources>

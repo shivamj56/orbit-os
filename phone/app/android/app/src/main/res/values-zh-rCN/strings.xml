@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/i18n/phone-strings.cjs from the page's translations: change those, not this file. -->
+<resources>
+    <string name="quick_widget">无需打开 Orbit 即可调音量、静音、播放和休眠</string>
+    <string name="quick_open">打开遥控器</string>
+    <string name="quick_choose">请在 Orbit 中选择您的电视</string>
+    <string name="quick_no_tv">打开 Orbit 重新配对电视</string>
+    <string name="quick_away">电视没有响应</string>
+    <string name="quick_cannot">这台电视不支持此操作</string>
+    <string name="volume_down">调低音量</string>
+    <string name="mute">静音</string>
+    <string name="volume_up">调高音量</string>
+    <string name="play">播放或暂停</string>
+    <string name="sleep">休眠</string>
+</resources>
