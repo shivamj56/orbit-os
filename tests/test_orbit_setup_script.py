@@ -48,22 +48,29 @@ echo "pm $*" >> "$S/calls"
 case "$1" in
   list)
     shift; [ "$1" = packages ] && shift
-    mode=all; [ "$1" = -e ] && { mode=e; shift; }; [ "$1" = -d ] && { mode=d; shift; }
+    mode=all; [ "$1" = -e ] && { mode=e; shift; }; [ "$1" = -d ] && { mode=d; shift; }; [ "$1" = -i ] && { mode=i; shift; }
+    [ "$1" = --user ] && shift 2
     f=$1
     for p in $(cat "$S/installed"); do
       if [ -n "$f" ] && ! echo "$p" | grep -qF "$f"; then continue; fi
       off=0; grep -qx "$p" "$S/disabled" && off=1
       [ $mode = e ] && [ $off = 1 ] && continue
       [ $mode = d ] && [ $off = 0 ] && continue
+      if [ $mode = i ]; then
+        by=$(sed -n "s/^$p //p" "$S/installers" 2>/dev/null); echo "package:$p  installer=${by:-null}"; continue
+      fi
       echo "package:$p"
     done ;;
   disable-user)
     p=$4; grep -qx "$p" "$S/installed" || { echo "Unknown package: $p"; exit 1; }
     grep -qx "$p" "$S/refuse" 2>/dev/null && { echo "Error: refused"; exit 1; }
     grep -qx "$p" "$S/disabled" || echo "$p" >> "$S/disabled"
+    [ "$(cat "$S/drop" 2>/dev/null)" = "$p" ] && { rm "$S/drop"; kill -HUP 0; }
     echo "Package $p new state: disabled-user" ;;
   enable)
-    p=$4; grep -vx "$p" "$S/disabled" > "$S/d.tmp"; mv "$S/d.tmp" "$S/disabled"
+    p=$4; grep -qx "$p" "$S/installed" || { echo "Unknown package: $p"; exit 1; }
+    grep -qx "$p" "$S/refuse-enable" 2>/dev/null && { echo "Error: refused"; exit 1; }
+    grep -vx "$p" "$S/disabled" > "$S/d.tmp"; mv "$S/d.tmp" "$S/disabled"
     echo "Package $p new state: enabled" ;;
   install)
     for f; do :; done; case "$f" in *orbit-home.apk) p=dev.shiv.orbit.home ;; *orbit-live.apk) p=dev.shiv.orbit.live ;; esac
@@ -83,7 +90,8 @@ case "$1" in
     # With the second home app gone, the question goes too.
     if [ "$2" = dev.shiv.orbit.home ] && grep -q '^android/' "$S/home" && [ -f "$S/home-before" ]; then mv "$S/home-before" "$S/home"; fi
     echo "Success" ;;
-  grant) echo "$2 $3" >> "$S/grants" ;;
+  grant) echo "$2 $3" >> "$S/grants"; echo "$3" >> "$S/held" ;;
+  revoke) grep -vx "$3" "$S/held" > "$S/h.tmp"; mv "$S/h.tmp" "$S/held" ;;
 esac
 ''',
     "cmd": r'''#!/bin/sh
@@ -91,21 +99,39 @@ S=$TV_STATE
 echo "cmd $*" >> "$S/calls"
 case "$1 $2" in
   "package resolve-activity")
-    h=$(cat "$S/home" 2>/dev/null)
+    h=$(cat "$S/home" 2>/dev/null); rank=$(cat "$S/rank" 2>/dev/null || echo 0)
     hp=${h%%/*}
+    if [ -f "$S/google-tv" ]; then
+      # On a Google TV the home screen that ranks highest answers, whatever was made Home.
+      on() { grep -qx "$1" "$S/installed" && ! grep -qx "$1" "$S/disabled"; }
+      if on com.google.android.apps.tv.launcherx; then
+        h=com.google.android.apps.tv.launcherx/.home.HomeActivity; hp=${h%%/*}; rank=2
+      elif on com.google.android.tungsten.setupwraith; then
+        h=com.google.android.tungsten.setupwraith/.RecoveryActivity; hp=${h%%/*}; rank=1
+      elif ! on "$hp" && on dev.shiv.orbit.home; then
+        h=dev.shiv.orbit.home/com.gathin.tvhome.MainActivity; hp=${h%%/*}
+      fi
+    fi
     # android/…ResolverActivity: Android asks which home screen to use.
     if [ -z "$h" ] || { [ "$hp" != android ] && { grep -qx "$hp" "$S/disabled" || ! grep -qx "$hp" "$S/installed"; }; }; then
       if grep -qx com.google.android.apps.tv.launcherx "$S/installed" && ! grep -qx com.google.android.apps.tv.launcherx "$S/disabled"; then
         h=com.google.android.apps.tv.launcherx/.MainActivity
       else h=com.android.tv.settings/.FallbackHome; fi
     fi
-    echo "priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=true"
+    echo "priority=$rank preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=true"
     echo "$h" ;;
+  "package query-activities")
+    echo "3 activities found:"
+    for h in $(cat "$S/homes" 2>/dev/null) dev.shiv.orbit.home/com.gathin.tvhome.MainActivity com.android.tv.settings/.system.FallbackHome; do
+      grep -qx "${h%%/*}" "$S/disabled" && continue
+      echo "  Activity #0:"; echo "    priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=true"; echo "    $h"
+    done ;;
   "package set-home-activity")
     [ -f "$S/sticky-home" ] && { echo "Success: (ignored)"; exit 0; }
     echo "$5" > "$S/home"; rm -f "$S/home-before"; echo "Success: Activity $5 is now the home" ;;
   "package compile") echo Success ;;
   "notification allow_listener") echo "$3" > "$S/listener" ;;
+  "notification disallow_listener") rm -f "$S/listener" ;;
 esac
 ''',
     "am": r'''#!/bin/sh
@@ -116,6 +142,7 @@ case "$1" in
   start)
     case "$*" in *-W*)
       [ -f "$S/fail-start" ] && { echo "Error: Activity not started"; exit 0; }
+      [ -f "$S/slow-start" ] && { rm "$S/slow-start"; echo "Starting: Intent { }"; echo "Status: timeout"; exit 0; }
       echo "Starting: Intent { }"; echo "Status: ok" ;;
     esac ;;
 esac
@@ -151,13 +178,27 @@ case "$op" in
     else echo "Error while accessing provider:$auth" >&2; echo "java.io.FileNotFoundException: $path" >&2; fi ;;
 esac
 ''',
-    "getprop": "#!/bin/sh\ncat \"$TV_STATE/sdk\"\n",
+    "getprop": '#!/bin/sh\ncase "$1" in *.sdk) cat "$TV_STATE/sdk" ;; *) cat "$TV_STATE/prop-$1" 2>/dev/null ;; esac\n',
     "appops": "#!/bin/sh\nexit 0\n",
-    "sleep": "#!/bin/sh\nexit 0\n",
+    "sleep": '#!/bin/sh\n[ -f "$TV_STATE/drop-in-sleep" ] && { rm "$TV_STATE/drop-in-sleep"; kill -HUP 0; }\nexit 0\n',
+    "sync": "#!/bin/sh\necho sync >> \"$TV_STATE/calls\"\n",
+    # need_room writes a file with it: no room, no file.
+    "dd": '#!/bin/sh\n[ -f "$TV_STATE/full" ] && { echo "dd: write error: No space left on device" >&2; exit 1; }\nexit 0\n',
+    "ip": '#!/bin/sh\necho "1.1.1.1 via 192.168.1.1 dev $(cat "$TV_STATE/net") table 1021 src 192.168.1.7 uid 2000"\n',
+    "dumpsys": r'''#!/bin/sh
+S=$TV_STATE
+case "$1" in
+  wifi) cat "$S/wifi" ;;
+  package) for p in $(cat "$S/held" 2>/dev/null); do echo "      $p: granted=true"; done ;;
+esac
+''',
 }
 
 TRACKING = ["com.miui.tv.analytics", "com.xiaomi.statistic", "com.google.android.feedback"]
-LATE = [STOCK, "com.google.android.tungsten.setupwraith"]
+WRAITH = "com.google.android.tungsten.setupwraith"
+LATE = [STOCK, WRAITH]
+RECOVERY = WRAITH + "/.RecoveryActivity"
+TALKBACK = "com.google.android.marvin.talkback/com.google.android.marvin.talkback.TalkBackService"
 FACTORY = TRACKING + LATE + ["com.android.systemui", "com.netflix.ninja", "com.mitv.overseaservice"]
 
 
@@ -182,6 +223,30 @@ class PretendTv:
         self.write("setting-secure-enabled_accessibility_services", "com.other/.Helper\n")
         self.write("setting-secure-accessibility_enabled", "1\n")
         self.write("home", STOCK_HOME + "\n")
+        self.write("net", "wlan0\n")
+        self.write("wifi", ' ID: 0 SSID: "Home" PROVIDER-NAME: null\n cuid=1000 cname=android.uid.system:1000 luid=1000\n')
+        self.build("Xiaomi", "arctictale", "arctictale", "V816.0.26.9.16")
+
+    def build(self, maker, device, product, version):
+        """What getprop says of the TV and its firmware."""
+        for prop, value in (("ro.product.manufacturer", maker), ("ro.product.device", device), ("ro.product.name", product),
+                            ("ro.build.version.incremental", version),
+                            ("ro.build.fingerprint", f"{maker}/{product}/{device}:14/{version}:user/release-keys")):
+            self.write(f"prop-{prop}", value + "\n")
+
+    def google_tv(self):
+        """Home goes by rank from now on: launcherx, then Google's setup app, then the app that was made Home."""
+        self.write("google-tv", "")
+        return self
+
+    def switched_on(self, package):
+        """Something on the TV switched it on again: its firmware at a start, or a person."""
+        self.write("disabled", "".join(f"{p}\n" for p in self.lines("disabled") if p != package))
+
+    def home_answers(self):
+        """What Android says is Home now, which a rank may decide and not `home`."""
+        env = dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}", TV_STATE=str(self.state))
+        return subprocess.run([str(self.bin / "cmd"), "package", "resolve-activity"], env=env, capture_output=True, text=True).stdout.split()[-1]
 
     def earlier_orbit(self, look=OLD_LOOK):
         """A TV like the family room's on 10 Nov: Orbit's apps under their earlier ids, the stock home screen switched
@@ -218,7 +283,9 @@ class PretendTv:
     def run(self, script, *args):
         env = dict(os.environ, PATH=f"{self.bin}:{os.environ['PATH']}", TV_STATE=str(self.state),
                    ORBIT_DIR=str(self.dir), ORBIT_FILES=str(self.files), ORBIT_OLD_FILES=str(self.old_files))
-        done = subprocess.run(["sh", str(script), *args], env=env, capture_output=True, text=True, timeout=60)
+        # A session of its own, as the TV gives it: when the connection goes (`drop`), the SIGHUP ends this script alone.
+        done = subprocess.run(["sh", str(script), *args], env=env, capture_output=True, text=True, timeout=120,
+                              start_new_session=True)
         return done.returncode, done.stdout
 
     def home(self):
@@ -226,6 +293,10 @@ class PretendTv:
 
     def helpers(self):
         return self.read("setting-secure-enabled_accessibility_services").strip()
+
+    def accessibility(self, services, on=1):
+        self.write("setting-secure-enabled_accessibility_services", services + "\n")
+        self.write("setting-secure-accessibility_enabled", f"{on}\n")
 
     def record(self):
         p = self.dir / "undo.txt"
@@ -333,6 +404,34 @@ class InstallTest(unittest.TestCase):
         self.assertEqual("fail", steps(out)["home"])
         for p in LATE:
             self.assertNotIn(p, tv.lines("disabled"), "the stock home screen is switched on again")
+
+    def test_an_orbit_home_from_the_tvs_app_store_stays_the_stores(self):
+        """Set up on the TV itself first, then with developer mode: no other key goes over it, and Undo leaves it there."""
+        tv = PretendTv(self)
+        tv.write("installed", "\n".join(FACTORY + [HOME_PKG]) + "\n")
+        tv.write("installers", f"{HOME_PKG} com.android.vending\n")
+        tv.write("setting-secure-enabled_accessibility_services", f"com.other/.Helper:{HELPER}\n")
+        tv.plan(TRACKING + LATE, live=0)
+        code, out = tv.run(SETUP, "install")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(tv.home(), ORBIT_HOME)
+        self.assertEqual([c for c in tv.pm_calls() if c.startswith("install")], [])
+        self.assertNotIn(f"uninstall {HOME_PKG}", tv.record())
+        code, out = tv.run(UNDO)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(tv.home(), STOCK_HOME)
+        self.assertIn(HOME_PKG, tv.lines("installed"))
+        self.assertEqual(tv.helpers(), f"com.other/.Helper:{HELPER}")
+        self.assertTrue([c for c in tv.lines("calls") if c.startswith("am broadcast") and "phone_left true" in c])
+
+    def test_an_orbit_home_from_a_file_is_replaced_as_ever(self):
+        tv = PretendTv(self)
+        tv.write("installed", "\n".join(FACTORY + [HOME_PKG]) + "\n")
+        tv.write("installers", f"{HOME_PKG} com.google.android.packageinstaller\n")
+        tv.plan(TRACKING, live=0)
+        code, out = tv.run(SETUP, "install")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(len([c for c in tv.pm_calls() if c.startswith("install")]), 1)
 
     def test_without_orbit_home_the_stock_home_screen_stays(self):
         tv = PretendTv(self)
@@ -640,10 +739,12 @@ class SwitchTest(unittest.TestCase):
         tv.write("calls", "")
         tv.run(SETUP, "switch", "stock")
         calls = tv.lines("calls")
-        ons = [i for i, c in enumerate(calls) if c.startswith("pm enable")]
-        made_home = calls.index(f"cmd package set-home-activity --user 0 {STOCK_HOME}")
-        self.assertEqual(len(LATE), len(ons))
-        self.assertLess(max(ons), made_home)
+        ons = [c.split()[-1] for c in calls if c.startswith("pm enable")]
+        self.assertEqual([STOCK, WRAITH], ons, "Google's setup app comes on last")
+        # Android forgets the choice of Home when another home app comes on.
+        last_on = max(i for i, c in enumerate(calls) if c.startswith("pm enable"))
+        made_home = max(i for i, c in enumerate(calls) if c == f"cmd package set-home-activity --user 0 {STOCK_HOME}")
+        self.assertLess(last_on, made_home)
         self.assertFalse(any(c.startswith(("pm uninstall", "pm disable-user", "am force-stop")) for c in calls))
 
     def test_switch_stock_without_a_record_of_the_stock_home_changes_nothing(self):
@@ -717,6 +818,181 @@ class SwitchTest(unittest.TestCase):
         self.assertNotIn(HOME_PKG, tv.lines("installed"))
 
 
+class AppsTest(unittest.TestCase):
+    """`apps`: switching apps off, or on again, on a TV that was set up before."""
+
+    def installed_tv(self, off=("com.miui.tv.analytics",)):
+        tv = PretendTv(self)
+        tv.plan(list(off) + LATE)
+        rc, out = tv.run(SETUP, "install")
+        self.assertEqual(0, rc, out)
+        return tv
+
+    def change(self, tv, off=(), on=()):
+        (tv.dir / "off.txt").write_text("".join(f"{p}\n" for p in off))
+        (tv.dir / "on.txt").write_text("".join(f"{p}\n" for p in on))
+        return tv.run(SETUP, "apps")
+
+    def test_one_goes_off_and_another_comes_on(self):
+        tv = self.installed_tv()
+        rc, out = self.change(tv, off=["com.xiaomi.statistic"], on=["com.miui.tv.analytics"])
+        self.assertEqual(0, rc, out)
+        self.assertEqual({"enable": "ok", "disable": "ok"}, steps(out))
+        self.assertIn("@orbit step enable ok 1 switched on", out)
+        off = tv.lines("disabled")
+        self.assertIn("com.xiaomi.statistic", off)
+        self.assertNotIn("com.miui.tv.analytics", off)
+        self.assertIn("enable com.xiaomi.statistic", tv.record())
+        self.assertIn("@orbit undo enable com.xiaomi.statistic", out)
+        self.assertEqual(ORBIT_HOME, tv.home())
+
+    def test_undo_brings_back_what_went_off_later_too(self):
+        tv = self.installed_tv()
+        self.change(tv, off=["com.xiaomi.statistic", "com.google.android.feedback"])
+        rc, out = tv.run(UNDO)
+        self.assertEqual(0, rc, out)
+        self.assertEqual([], tv.lines("disabled"))
+        self.assertEqual(STOCK_HOME, tv.home())
+
+    def test_the_guards_are_the_same_as_at_setup(self):
+        tv = self.installed_tv()
+        before = tv.lines("disabled")
+        rc, out = self.change(tv, off=["com.android.systemui", HOME_PKG, LIVE_PKG, "not/a package", "com.example.absent"])
+        self.assertEqual(0, rc, out)
+        self.assertEqual(before, tv.lines("disabled"))
+
+    def test_the_stock_home_screen_is_not_touched_either_way(self):
+        tv = self.installed_tv()
+        self.change(tv, on=LATE)
+        for p in LATE:
+            self.assertIn(p, tv.lines("disabled"))
+        tv.run(SETUP, "switch", "stock")
+        self.change(tv, off=LATE)
+        for p in LATE:
+            self.assertNotIn(p, tv.lines("disabled"))
+        self.assertEqual(STOCK_HOME, tv.home())
+
+    def test_an_app_that_was_off_before_orbit_stays_off(self):
+        tv = PretendTv(self)
+        tv.write("disabled", "com.google.android.feedback\n")
+        tv.plan(["com.miui.tv.analytics"] + LATE)
+        tv.run(SETUP, "install")
+        rc, out = self.change(tv, on=["com.google.android.feedback"])
+        self.assertEqual(0, rc, out)
+        self.assertIn("com.google.android.feedback", tv.lines("disabled"))
+        self.assertIn("Orbit did not switch it off", out)
+
+    def test_one_android_refuses_is_said_and_the_rest_goes_on(self):
+        tv = self.installed_tv()
+        tv.write("refuse", "com.xiaomi.statistic\n")
+        rc, out = self.change(tv, off=["com.xiaomi.statistic", "com.google.android.feedback"])
+        self.assertEqual(0, rc, out)
+        self.assertIn("@orbit step disable ok 1 could not be switched off", out)
+        self.assertEqual("skip", steps(out)["enable"])
+        self.assertIn("com.google.android.feedback", tv.lines("disabled"))
+        self.assertNotIn("enable com.xiaomi.statistic", tv.record())
+
+    def test_the_lists_do_not_stay_behind_and_every_line_follows_the_protocol(self):
+        tv = self.installed_tv()
+        _, out = self.change(tv, off=["com.xiaomi.statistic"], on=["com.miui.tv.analytics"])
+        self.assertFalse((tv.dir / "off.txt").exists())
+        self.assertFalse((tv.dir / "on.txt").exists())
+        lines = orbit_lines(out)
+        self.assertEqual("@orbit done ok", lines[-1])
+        for line in lines:
+            self.assertRegex(line, GRAMMAR)
+        rc, out = tv.run(SETUP, "apps")
+        self.assertEqual(0, rc, "with no lists nothing changes")
+        self.assertEqual({"enable": "skip", "disable": "skip"}, steps(out))
+        self.assertIn("@orbit done ok", out)
+
+    def test_nothing_is_uninstalled_stopped_or_restarted(self):
+        tv = self.installed_tv()
+        tv.write("calls", "")
+        self.change(tv, off=["com.xiaomi.statistic"], on=["com.miui.tv.analytics"])
+        self.assertFalse(any(c.startswith(("pm uninstall", "am ")) for c in tv.lines("calls")))
+
+
+class UpdateTest(unittest.TestCase):
+    """`update`: a newer Orbit over the one that is there, and nothing else."""
+
+    def installed_tv(self, live=1):
+        tv = PretendTv(self)
+        tv.plan(TRACKING + LATE, live=live)
+        rc, out = tv.run(SETUP, "install")
+        self.assertEqual(0, rc, out)
+        (tv.dir / "orbit-home.apk").write_bytes(b"PK home 2")
+        (tv.dir / "orbit-live.apk").write_bytes(b"PK live 2")
+        tv.write("calls", "")
+        return tv
+
+    def test_both_apps_are_replaced_and_everything_else_stays(self):
+        tv = self.installed_tv()
+        before = (tv.lines("disabled"), tv.home(), tv.helpers(), tv.record(), tv.lines("installed"))
+        rc, out = tv.run(SETUP, "update")
+        self.assertEqual(0, rc, out)
+        self.assertEqual({"check": "ok", "home": "ok", "helper": "ok", "live": "ok"}, steps(out))
+        self.assertEqual(before, (tv.lines("disabled"), tv.home(), tv.helpers(), tv.record(), tv.lines("installed")))
+        installs = [c for c in tv.lines("calls") if c.startswith("pm install")]
+        self.assertEqual(2, len(installs))
+        self.assertFalse(any(c.startswith(("pm uninstall", "pm disable-user", "cmd package set-home-activity")) for c in tv.lines("calls")))
+        self.assertFalse((tv.dir / "orbit-home.apk").exists(), "the large files do not stay behind")
+        for line in orbit_lines(out):
+            self.assertRegex(line, GRAMMAR)
+
+    def test_undo_afterwards_is_the_same_undo(self):
+        tv = self.installed_tv()
+        tv.run(SETUP, "update")
+        rc, out = tv.run(UNDO)
+        self.assertEqual(0, rc, out)
+        self.assertEqual([], tv.lines("disabled"))
+        self.assertEqual(STOCK_HOME, tv.home())
+        self.assertNotIn(HOME_PKG, tv.lines("installed"))
+        self.assertNotIn(LIVE_PKG, tv.lines("installed"))
+
+    def test_a_helper_that_was_off_stays_off(self):
+        tv = self.installed_tv()
+        tv.write("setting-secure-enabled_accessibility_services", "com.other/.Helper\n")
+        rc, out = tv.run(SETUP, "update")
+        self.assertEqual("skip", steps(out)["helper"])
+        self.assertEqual("com.other/.Helper", tv.helpers())
+
+    def test_live_tv_that_was_taken_off_stays_off(self):
+        tv = self.installed_tv()
+        tv.write("installed", "\n".join(p for p in tv.lines("installed") if p != LIVE_PKG) + "\n")
+        rc, out = tv.run(SETUP, "update")
+        self.assertEqual(0, rc, out)
+        self.assertEqual("skip", steps(out)["live"])
+        self.assertNotIn(LIVE_PKG, tv.lines("installed"))
+
+    def test_an_install_that_fails_leaves_the_one_that_is_there(self):
+        tv = self.installed_tv()
+        tv.write("fail-install", "")
+        rc, out = tv.run(SETUP, "update")
+        self.assertEqual(1, rc)
+        self.assertEqual("fail", steps(out)["home"])
+        self.assertIn("@orbit done fail Orbit Home did not install; the one on the TV stays", out)
+        self.assertEqual(ORBIT_HOME, tv.home())
+        self.assertIn(HELPER, tv.helpers())
+
+    def test_a_tv_without_orbit_home_is_refused(self):
+        tv = PretendTv(self)
+        (tv.dir / "orbit-home.apk").write_bytes(b"PK home")
+        rc, out = tv.run(SETUP, "update")
+        self.assertEqual(1, rc)
+        self.assertNotIn(HOME_PKG, tv.lines("installed"))
+
+    def test_a_tv_on_its_own_home_screen_stays_there(self):
+        tv = self.installed_tv()
+        tv.run(SETUP, "switch", "stock")
+        (tv.dir / "orbit-home.apk").write_bytes(b"PK home 2")
+        tv.write("calls", "")
+        rc, out = tv.run(SETUP, "update")
+        self.assertEqual(0, rc, out)
+        self.assertEqual(STOCK_HOME, tv.home())
+        self.assertFalse(any(c.startswith("am start") for c in tv.lines("calls")))
+
+
 class UndoTest(unittest.TestCase):
     def test_undo_puts_the_tv_back(self):
         tv = PretendTv(self)
@@ -749,13 +1025,24 @@ class UndoTest(unittest.TestCase):
         tv = PretendTv(self)
         tv.plan(TRACKING + LATE)
         tv.run(SETUP, "install")
+        before = tv.record()
         tv.write("sticky-home", "")
         rc, out = tv.run(UNDO)
-        self.assertEqual(0, rc, out)
+        self.assertEqual(1, rc, out)
         self.assertEqual("fail", steps(out)["home"])
         self.assertIn(f"kept {HOME_PKG}: it is still the home screen", out)
+        self.assertEqual("@orbit done fail", orbit_lines(out)[-1])
         self.assertIn(HOME_PKG, tv.lines("installed"), "the TV is never left without a home screen")
         self.assertNotIn(LIVE_PKG, tv.lines("installed"))
+        self.assertIn(WRAITH, tv.lines("disabled"), "Google's setup app would take Home from it")
+        self.assertEqual(before, tv.record(), "the record stays, so Undo can be tried again")
+        (tv.state / "sticky-home").unlink()
+        rc, out = tv.run(UNDO)
+        self.assertEqual(0, rc, out)
+        self.assertEqual(STOCK_HOME, tv.home())
+        self.assertEqual([], tv.lines("disabled"))
+        self.assertNotIn(HOME_PKG, tv.lines("installed"))
+        self.assertEqual([], tv.record())
 
     def test_undo_removes_an_earlier_setups_apps_under_their_earlier_ids(self):
         tv = PretendTv(self)
@@ -899,7 +1186,8 @@ class TrialTest(unittest.TestCase):
         for pkg in (HOME_PKG, OLD_HOME_PKG):
             with self.subTest(pkg=pkg):
                 tv = PretendTv(self)
-                tv.write("installed", "\n".join(FACTORY + [pkg]) + "\n")
+                # The earlier Orbit Home came with the earlier Live TV; without it, it is CleanYourTV's launcher.
+                tv.write("installed", "\n".join(FACTORY + [pkg, OLD_LIVE_PKG]) + "\n")
                 rc, out = self.trial(tv)
                 self.assertEqual(1, rc)
                 self.assertIn("@orbit done fail Orbit Home is already on this TV", out)
@@ -962,6 +1250,485 @@ class TrialTest(unittest.TestCase):
         progress = [int(l.split()[2]) for l in orbit_lines(out) if l.startswith("@orbit progress")]
         self.assertEqual(sorted(progress), progress, "progress only goes up")
         self.assertEqual(100, progress[-1])
+
+
+class CheckTest(unittest.TestCase):
+    """What install asks before anything changes: whether Orbit Home can stay the home screen, and whether the TV would
+    keep its Wi-Fi."""
+
+    ALWAYS_BACK = "@orbit done fail This TV always goes back to its own home screen"
+    LOSES_WIFI = "@orbit done fail The TV could lose its Wi-Fi during this"
+
+    def install(self, tv, **plan):
+        tv.plan(TRACKING + LATE, **plan)
+        tv.write("calls", "")
+        return tv.run(SETUP, "install")
+
+    def refused(self, tv, out, words):
+        self.assertEqual("fail", steps(out)["check"], out)
+        self.assertTrue(orbit_lines(out)[-1].startswith(words), out)
+        self.assertNotIn("record", steps(out))
+        self.assertEqual([], tv.lines("disabled"))
+        self.assertNotIn(HOME_PKG, tv.lines("installed"))
+        self.assertEqual([], tv.record())
+        for call in tv.lines("calls"):
+            self.assertFalse(call.startswith(("pm disable", "pm enable", "pm install", "pm grant", "am ", "cmd package set-home")), call)
+        for line in orbit_lines(out):
+            self.assertRegex(line, GRAMMAR)
+
+    def test_firmware_that_brings_the_setup_app_back_is_refused(self):
+        for build in (("MOKA", "R4_GTV", "ACER_NFF", "5597"), ("moka", "whitefield", "R8G", "1"), ("Acer", "R3_GTV", "ACER", "2624"),
+                      ("KALLEY", "R10G", "KALLEY_FFM", "1"), ("TCL", "G05", "G05_4K_US", "AR68"), ("ZTE", "oppen", "B866F", "1")):
+            with self.subTest(build=build):
+                tv = PretendTv(self).google_tv()
+                tv.build(*build)
+                rc, out = self.install(tv)
+                self.assertEqual(1, rc)
+                self.refused(tv, out, self.ALWAYS_BACK)
+
+    def test_firmware_beside_it_is_not(self):
+        for build in (("TCL", "G05", "G05_4K_US", "AR71"), ("TCL", "G05", "G05_4K_GB", "AR28"), ("Sony", "BRAVIA_VH21", "BRAVIA_VH21", "682241")):
+            with self.subTest(build=build):
+                tv = PretendTv(self).google_tv()
+                tv.build(*build)
+                rc, out = self.install(tv)
+                self.assertEqual(0, rc, out)
+                self.assertEqual(ORBIT_HOME, tv.home_answers())
+
+    def test_a_plan_that_keeps_the_tvs_home_screen_goes_on(self):
+        tv = PretendTv(self).google_tv()
+        tv.build("MOKA", "R4_GTV", "ACER_NFF", "5597")
+        tv.write("wifi", f" cname={WRAITH} \n")
+        rc, out = self.install(tv, home=0)
+        self.assertEqual(0, rc, out)
+        self.assertEqual(sorted(TRACKING), sorted(tv.lines("disabled")))
+
+    def test_a_setup_app_that_came_back_by_itself_is_seen_and_the_home_screen_comes_back(self):
+        tv = PretendTv(self).google_tv()
+        rc, out = self.install(tv)
+        self.assertEqual(0, rc, out)
+        tv.switched_on(WRAITH)
+        self.assertEqual(RECOVERY, tv.home_answers(), "the TV came up without a home screen")
+        rc, out = self.install(tv)
+        self.assertEqual(1, rc)
+        self.assertEqual("fail", steps(out)["check"])
+        self.assertTrue(orbit_lines(out)[-1].startswith(self.ALWAYS_BACK), out)
+        self.assertEqual(STOCK, tv.home_answers().split("/")[0], "it is not left like that")
+        rc, out = self.install(tv)
+        self.assertEqual(1, rc, "Try again says the same")
+        # Another firmware may do better.
+        tv.build("Xiaomi", "arctictale", "arctictale", "V817")
+        rc, out = self.install(tv)
+        self.assertEqual(0, rc, out)
+
+    def test_undo_remembers_such_firmware_for_the_next_setup(self):
+        tv = PretendTv(self).google_tv()
+        self.install(tv)
+        tv.switched_on(WRAITH)
+        rc, out = tv.run(UNDO)
+        self.assertEqual(0, rc, out)
+        self.assertEqual([], tv.lines("disabled"))
+        rc, out = self.install(tv)
+        self.assertEqual(1, rc)
+        self.refused(tv, out, self.ALWAYS_BACK)
+
+    def test_the_tv_switched_back_from_the_phone_may_be_set_up_again(self):
+        """`switch stock`, or a system update, has all of it on again: nothing that only this firmware would do."""
+        tv = PretendTv(self).google_tv()
+        self.install(tv)
+        tv.run(SETUP, "switch", "stock")
+        rc, out = self.install(tv)
+        self.assertEqual(0, rc, out)
+        self.assertEqual(ORBIT_HOME, tv.home_answers())
+
+    def test_a_network_that_belongs_to_the_setup_app(self):
+        tv = PretendTv(self).google_tv()
+        tv.write("wifi", f' ID: 0 SSID: "Home"\n cuid=10031 cname={WRAITH} luid=10031\n')
+        rc, out = self.install(tv)
+        self.assertEqual(1, rc)
+        self.refused(tv, out, self.LOSES_WIFI)
+        self.assertIn("forget the saved Wi-Fi networks and join yours again", out)
+        tv.write("wifi", ' ID: 1 SSID: "Home"\n cuid=1000 cname=android.uid.system:1000 luid=1000\n')
+        rc, out = self.install(tv)
+        self.assertEqual(0, rc, out)
+
+    def test_a_network_nobody_is_named_for(self):
+        for said in ("", "*** SERVICE 'wifi' DUMP TIMEOUT (10000ms) EXPIRED ***\n"):
+            with self.subTest(said=said):
+                tv = PretendTv(self).google_tv()
+                tv.write("wifi", said)
+                rc, out = self.install(tv)
+                self.assertEqual(1, rc)
+                self.refused(tv, out, self.LOSES_WIFI)
+
+    def test_by_cable_there_is_no_wifi_to_lose(self):
+        for said in ("", f" cname={WRAITH} \n"):
+            with self.subTest(said=said):
+                tv = PretendTv(self).google_tv()
+                tv.write("net", "eth0\n")
+                tv.write("wifi", said)
+                rc, out = self.install(tv)
+                self.assertEqual(0, rc, out)
+                self.assertEqual(ORBIT_HOME, tv.home_answers())
+
+    def test_a_setup_app_that_is_off_already_takes_no_network_along(self):
+        tv = PretendTv(self).google_tv()
+        self.install(tv)
+        tv.write("wifi", "")
+        rc, out = self.install(tv)
+        self.assertEqual(0, rc, out)
+
+    def test_a_home_screen_that_outranks_every_other(self):
+        """Android TV's own has priority 2, and set-home-activity says Success and changes nothing."""
+        tv = PretendTv(self)
+        tv.write("installed", tv.read("installed") + "com.google.android.tvlauncher\n")
+        tv.write("home", "com.google.android.tvlauncher/.MainActivity\n")
+        tv.write("rank", "2\n")
+        rc, out = self.install(tv)
+        self.assertEqual(1, rc)
+        self.refused(tv, out, self.ALWAYS_BACK)
+        # One that ranks no higher can be replaced: Sharp's on Android 8, or one the person put there.
+        tv.write("rank", "0\n")
+        rc, out = self.install(tv)
+        self.assertEqual(0, rc, out)
+
+    def test_switch_orbit_asks_the_same(self):
+        for name, text, words in (("prop-ro.product.manufacturer", "MOKA\n", self.ALWAYS_BACK), ("wifi", f" cname={WRAITH} \n", self.LOSES_WIFI)):
+            with self.subTest(name=name):
+                tv = PretendTv(self).google_tv()
+                self.install(tv)
+                tv.run(SETUP, "switch", "stock")
+                tv.write(name, text)
+                rc, out = tv.run(SETUP, "switch", "orbit")
+                self.assertEqual(1, rc)
+                self.assertEqual({"switch": "fail"}, steps(out))
+                self.assertTrue(orbit_lines(out)[-1].startswith(words), out)
+                self.assertEqual(STOCK, tv.home_answers().split("/")[0])
+                self.assertNotIn(WRAITH, tv.lines("disabled"))
+
+
+class RecordTest(unittest.TestCase):
+    """The record comes before the change, and Undo gives back a home screen whatever the record lacks."""
+
+    def test_a_connection_that_goes_right_after_an_app_is_off(self):
+        for gone in (WRAITH, STOCK):
+            with self.subTest(gone=gone):
+                tv = PretendTv(self).google_tv()
+                tv.plan(TRACKING + LATE)
+                tv.write("drop", gone)
+                rc, out = tv.run(SETUP, "install")
+                self.assertEqual(-1, rc, "the script went with the connection")
+                self.assertIn(gone, tv.lines("disabled"))
+                self.assertIn(f"enable {gone}", tv.record())
+                self.assertNotIn(RECOVERY, tv.home_answers())
+                rc, out = tv.run(UNDO)
+                self.assertEqual(0, rc, out)
+                self.assertEqual([], tv.lines("disabled"))
+                self.assertEqual(STOCK, tv.home_answers().split("/")[0])
+                self.assertNotIn(HOME_PKG, tv.lines("installed"))
+
+    def test_setup_goes_on_after_such_a_connection(self):
+        tv = PretendTv(self).google_tv()
+        tv.plan(TRACKING + LATE)
+        tv.write("drop", STOCK)
+        tv.run(SETUP, "install")
+        tv.plan([p for p in TRACKING + LATE if p not in tv.lines("disabled")])
+        rc, out = tv.run(SETUP, "install")
+        self.assertEqual(0, rc, out)
+        self.assertEqual(ORBIT_HOME, tv.home_answers())
+        rc, out = tv.run(UNDO)
+        self.assertEqual(0, rc, out)
+        self.assertEqual([], tv.lines("disabled"))
+        self.assertEqual(STOCK, tv.home_answers().split("/")[0])
+
+    def test_every_line_is_there_before_its_change(self):
+        tv = PretendTv(self)
+        watched = tv.bin / "pm"
+        watched.write_text(watched.read_text().replace("echo \"$*\" >> \"$S/pm-log\"\n", 'echo "$*" >> "$S/pm-log"\ncase "$1" in disable-user) w="enable $4" ;; install) w="uninstall dev.shiv.orbit" ;; *) w= ;; esac\n[ -z "$w" ] || grep -qF "$w" "$ORBIT_DIR/undo.txt" || echo "$*" >> "$S/too-soon"\n'))
+        tv.plan(TRACKING + LATE)
+        rc, out = tv.run(SETUP, "install")
+        self.assertEqual(0, rc, out)
+        self.assertEqual([], tv.lines("too-soon"))
+
+    def test_undo_with_a_record_that_lacks_the_home_screen(self):
+        """As an earlier version left it: launcherx is off and has no line of its own."""
+        tv = PretendTv(self).google_tv()
+        tv.plan(TRACKING + LATE)
+        tv.run(SETUP, "install")
+        for lost in ([f"enable {STOCK}"], [f"enable {STOCK}", f"home {STOCK}/.home.HomeActivity"]):
+            with self.subTest(lost=lost):
+                tv.plan(TRACKING + LATE)
+                tv.run(SETUP, "install")
+                kept = [l for l in tv.record() if l not in lost]
+                self.assertLess(len(kept), len(tv.record()))
+                (tv.dir / "undo.txt").write_text("\n".join(kept) + "\n")
+                rc, out = tv.run(UNDO)
+                self.assertEqual(0, rc, out)
+                self.assertEqual(STOCK, tv.home_answers().split("/")[0])
+                self.assertEqual([], tv.lines("disabled"))
+                self.assertNotIn(HOME_PKG, tv.lines("installed"))
+                self.assertEqual([], tv.record())
+
+    def test_undo_switches_the_setup_app_on_last(self):
+        tv = PretendTv(self).google_tv()
+        tv.plan(TRACKING + LATE)
+        tv.run(SETUP, "install")
+        tv.write("calls", "")
+        tv.run(UNDO)
+        ons = [c.split()[-1] for c in tv.lines("calls") if c.startswith("pm enable")]
+        self.assertEqual(STOCK, ons[0])
+        self.assertEqual(WRAITH, ons[-1])
+        self.assertEqual(1, ons.count(WRAITH))
+
+    def test_undo_keeps_orbit_home_when_no_other_home_screen_comes_back(self):
+        tv = PretendTv(self).google_tv()
+        tv.plan(TRACKING + LATE)
+        tv.run(SETUP, "install")
+        tv.write("refuse-enable", STOCK + "\n")
+        rc, out = tv.run(UNDO)
+        self.assertEqual(1, rc)
+        self.assertEqual({"home": "fail", "enable": "fail", "helper": "ok", "apps": "ok"}, steps(out))
+        self.assertIn("@orbit step enable fail 2 could not be switched on", out)
+        self.assertEqual("@orbit done fail", orbit_lines(out)[-1])
+        self.assertEqual(ORBIT_HOME, tv.home_answers(), "never Google's setup app, and never nothing")
+        self.assertIn(f"enable {STOCK}", tv.record())
+        for line in orbit_lines(out):
+            self.assertRegex(line, GRAMMAR)
+        (tv.state / "refuse-enable").unlink()
+        rc, out = tv.run(UNDO)
+        self.assertEqual(0, rc, out)
+        self.assertEqual([], tv.lines("disabled"))
+        self.assertEqual(STOCK, tv.home_answers().split("/")[0])
+
+    def test_undo_when_the_home_screen_from_before_is_gone(self):
+        tv = PretendTv(self)
+        theirs, other = "com.example.home/.Main", "com.example.other/.Main"
+        tv.write("installed", tv.read("installed") + "com.example.home\ncom.example.other\n")
+        tv.write("home", theirs + "\n")
+        tv.write("disabled", STOCK + "\n")
+        tv.plan(TRACKING)
+        self.assertEqual(0, tv.run(SETUP, "install")[0])
+        tv.write("installed", "".join(f"{p}\n" for p in tv.lines("installed") if p != "com.example.home"))
+        tv.write("homes", other + "\n")
+        rc, out = tv.run(UNDO)
+        self.assertEqual(0, rc, out)
+        self.assertEqual(other, tv.home())
+        self.assertNotIn(HOME_PKG, tv.lines("installed"))
+        self.assertIn(STOCK, tv.lines("disabled"), "off before Orbit, and not needed")
+
+    def test_an_app_that_stays_off_keeps_the_record(self):
+        tv = PretendTv(self)
+        tv.plan(TRACKING + LATE)
+        tv.run(SETUP, "install")
+        tv.write("refuse-enable", TRACKING[0] + "\n")
+        rc, out = tv.run(UNDO)
+        self.assertEqual(1, rc)
+        self.assertIn("@orbit step enable fail 1 could not be switched on", out)
+        self.assertEqual("ok", steps(out)["home"])
+        self.assertNotIn(HOME_PKG, tv.lines("installed"))
+        self.assertIn(f"enable {TRACKING[0]}", tv.record())
+
+    def test_a_full_storage_stops_the_setup_before_anything_goes(self):
+        tv = PretendTv(self)
+        tv.plan(TRACKING + LATE)
+        tv.write("full", "")
+        rc, out = tv.run(SETUP, "install")
+        self.assertEqual(1, rc)
+        self.assertTrue(orbit_lines(out)[-1].startswith("@orbit done fail The TV's storage is nearly full."), out)
+        self.assertEqual([], tv.lines("disabled"))
+        self.assertNotIn(HOME_PKG, tv.lines("installed"))
+        self.assertFalse((tv.dir / "room").exists())
+        (tv.dir / "off.txt").write_text("com.xiaomi.statistic\n")
+        rc, out = tv.run(SETUP, "apps")
+        self.assertEqual(1, rc)
+        self.assertEqual([], tv.lines("disabled"))
+
+    @unittest.skipIf(os.geteuid() == 0, "root writes everywhere")
+    def test_what_the_record_has_no_room_for_stays_on(self):
+        tv = PretendTv(self)
+        tv.plan(TRACKING + LATE)
+        tv.run(SETUP, "install")
+        before = tv.lines("disabled")
+        (tv.dir / "undo.txt").chmod(0o444)
+        (tv.dir / "off.txt").write_text("com.mitv.overseaservice\n")
+        rc, out = tv.run(SETUP, "apps")
+        self.assertEqual(0, rc, out)
+        self.assertIn("@orbit step disable ok 1 could not be switched off", out)
+        self.assertEqual(before, tv.lines("disabled"))
+
+    def test_an_install_that_fails_leaves_no_line(self):
+        tv = PretendTv(self)
+        tv.write("fail-install", "")
+        tv.plan(TRACKING + LATE)
+        rc, out = tv.run(SETUP, "install")
+        self.assertEqual(1, rc)
+        self.assertEqual([], [l for l in tv.record() if l.startswith("uninstall ")])
+        self.assertIn(f"enable {TRACKING[0]}", tv.record(), "the rest of the record is whole")
+
+
+class NotStartedTest(unittest.TestCase):
+    """An Orbit Home that does not come up on a TV whose own home screen an earlier run switched off."""
+
+    def installed_tv(self):
+        tv = PretendTv(self).google_tv()
+        tv.plan(TRACKING + LATE)
+        rc, out = tv.run(SETUP, "install")
+        self.assertEqual(0, rc, out)
+        tv.write("fail-start", "")
+        tv.plan(TRACKING)
+        return tv
+
+    def test_a_second_setup_and_an_update_give_the_home_screen_back(self):
+        for command in ("install", "update"):
+            with self.subTest(command=command):
+                tv = self.installed_tv()
+                rc, out = tv.run(SETUP, command)
+                self.assertEqual(1, rc)
+                self.assertEqual("fail", steps(out)["home"])
+                self.assertIn("@orbit done fail Orbit Home did not start; the TV keeps its own home screen", out)
+                self.assertEqual(STOCK, tv.home_answers().split("/")[0])
+                for p in LATE:
+                    self.assertNotIn(p, tv.lines("disabled"))
+                rc, out = tv.run(UNDO)
+                self.assertEqual(0, rc, out)
+                self.assertEqual([], tv.lines("disabled"))
+
+    def test_a_slow_tv_is_asked_twice(self):
+        for command in ("install", "update"):
+            with self.subTest(command=command):
+                tv = self.installed_tv()
+                (tv.state / "fail-start").unlink()
+                tv.write("slow-start", "")
+                rc, out = tv.run(SETUP, command)
+                self.assertEqual(0, rc, out)
+                self.assertEqual(ORBIT_HOME, tv.home_answers())
+
+
+class AccessibilityTest(unittest.TestCase):
+    """The accessibility services of others stay as the person has them, whatever happens to Orbit's own."""
+
+    def test_undo_keeps_a_screen_reader_that_came_on_after_setup(self):
+        tv = PretendTv(self)
+        tv.accessibility("", on=0)
+        tv.plan(TRACKING + LATE)
+        tv.run(SETUP, "install")
+        self.assertEqual(HELPER, tv.helpers())
+        tv.accessibility(f"{HELPER}:{TALKBACK}")
+        rc, out = tv.run(UNDO)
+        self.assertEqual(0, rc, out)
+        self.assertEqual(TALKBACK, tv.helpers())
+        self.assertEqual("1", tv.read("setting-secure-accessibility_enabled").strip())
+
+    def test_undo_leaves_off_what_the_person_switched_off(self):
+        tv = PretendTv(self)
+        tv.plan(TRACKING + LATE)
+        tv.run(SETUP, "install")
+        self.assertEqual(f"com.other/.Helper:{HELPER}", tv.helpers())
+        tv.accessibility(HELPER)
+        tv.run(UNDO)
+        self.assertEqual("", tv.helpers())
+
+    def test_the_others_stay_on_while_orbits_helper_is_bound_again(self):
+        tv = PretendTv(self)
+        tv.accessibility(TALKBACK)
+        tv.plan(TRACKING + LATE)
+        tv.write("drop-in-sleep", "")
+        rc, out = tv.run(SETUP, "install")
+        self.assertEqual(-1, rc, "the connection went in the pause")
+        self.assertEqual(TALKBACK, tv.helpers())
+        self.assertEqual("1", tv.read("setting-secure-accessibility_enabled").strip())
+        tv.plan(TRACKING)
+        rc, out = tv.run(SETUP, "install")
+        self.assertEqual(0, rc, out)
+        self.assertEqual(f"{TALKBACK}:{HELPER}", tv.helpers())
+
+
+class CleanYourTvTest(unittest.TestCase):
+    """com.gathin.tvhome without com.gathin.livetv is CleanYourTV's launcher: somebody else's app, and their home screen."""
+
+    def their_tv(self):
+        tv = PretendTv(self)
+        tv.earlier_orbit()
+        tv.write("installed", "".join(f"{p}\n" for p in tv.lines("installed") if p != OLD_LIVE_PKG))
+        return tv
+
+    def test_it_stays_and_undo_gives_it_back(self):
+        tv = self.their_tv()
+        theirs = (tv.helpers(), tv.read("setting-secure-screensaver_components").strip())
+        tv.plan(TRACKING)
+        rc, out = tv.run(SETUP, "install")
+        self.assertEqual(0, rc, out)
+        self.assertEqual(ORBIT_HOME, tv.home())
+        self.assertIn(OLD_HOME_PKG, tv.lines("installed"))
+        self.assertFalse((tv.state / "provider/config.json").exists(), "their look is theirs")
+        self.assertEqual(f"com.other/.Helper:{HELPER}", tv.helpers(), "two helpers would answer the same keys")
+        self.assertIn(f"home {OLD_HOME}", tv.record())
+        self.assertIn(f"uninstall {HOME_PKG}", tv.record())
+        rc, out = tv.run(UNDO)
+        self.assertEqual(0, rc, out)
+        self.assertEqual(OLD_HOME, tv.home())
+        self.assertEqual(theirs, (tv.helpers(), tv.read("setting-secure-screensaver_components").strip()))
+        self.assertIn(OLD_HOME_PKG, tv.lines("installed"))
+        self.assertNotIn(HOME_PKG, tv.lines("installed"))
+        self.assertEqual(sorted(LATE), sorted(tv.lines("disabled")), "they had switched these off themselves")
+
+    def test_orbit_can_be_tried_there(self):
+        tv = self.their_tv()
+        (tv.dir / "orbit-home.apk").write_bytes(b"PK home")
+        rc, out = tv.run(SETUP, "trial")
+        self.assertEqual(0, rc, out)
+        self.assertEqual(OLD_HOME, tv.home())
+
+
+class StoreTest(unittest.TestCase):
+    """An Orbit Home from the TV's app store, with setup over it: Undo takes back what setup gave it."""
+
+    GIVEN = ["android.permission.WRITE_SECURE_SETTINGS", "android.permission.BLUETOOTH_CONNECT",
+             "android.permission.READ_TV_LISTINGS", "android.permission.ACCESS_FINE_LOCATION"]
+
+    def store_tv(self):
+        tv = PretendTv(self)
+        tv.write("installed", "\n".join(FACTORY + [HOME_PKG]) + "\n")
+        tv.write("installers", f"{HOME_PKG} com.android.vending\n")
+        tv.plan(TRACKING + LATE, live=0)
+        return tv
+
+    def test_what_setup_gave_goes_again(self):
+        tv = self.store_tv()
+        self.assertEqual(0, tv.run(SETUP, "install")[0])
+        self.assertEqual(sorted(self.GIVEN), sorted(set(tv.lines("held"))))
+        self.assertEqual(LISTENER, tv.read("listener").strip())
+        rc, out = tv.run(UNDO)
+        self.assertEqual(0, rc, out)
+        self.assertEqual([], tv.lines("held"))
+        self.assertEqual("", tv.read("listener"))
+        self.assertIn(HOME_PKG, tv.lines("installed"))
+        self.assertFalse((tv.dir / "gave.txt").exists())
+
+    def test_what_the_person_had_given_stays(self):
+        tv = self.store_tv()
+        tv.write("held", self.GIVEN[1] + "\n")
+        tv.write("setting-secure-enabled_notification_listeners", LISTENER + "\n")
+        tv.write("listener", LISTENER + "\n")
+        self.assertEqual(0, tv.run(SETUP, "install")[0])
+        self.assertEqual(0, tv.run(UNDO)[0])
+        self.assertEqual([self.GIVEN[1]], sorted(set(tv.lines("held"))))
+        self.assertEqual(LISTENER, tv.read("listener").strip())
+
+
+class DoorTest(unittest.TestCase):
+    def test_before_android_13_the_phone_is_not_said_to_be_paired(self):
+        """Orbit Home opens no door to a phone there (HomeKeyService), so nothing could answer."""
+        for sdk, said in (("32", "skip"), ("33", "ok")):
+            with self.subTest(sdk=sdk):
+                tv = PretendTv(self)
+                tv.write("sdk", sdk + "\n")
+                tv.plan(TRACKING + LATE)
+                rc, out = tv.run(SETUP, "install")
+                self.assertEqual(0, rc, out)
+                self.assertEqual(said, steps(out)["pair"])
+                self.assertEqual(said == "ok", (tv.state / "provider/setup/token.txt").exists())
+                self.assertFalse((tv.dir / "token.txt").exists())
 
 
 if __name__ == "__main__":
