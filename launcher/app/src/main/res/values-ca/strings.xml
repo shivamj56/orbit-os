@@ -80,7 +80,7 @@
     <string name="quick_apps_hint">Reactiva</string>
     <string name="input_key_service_description">Obre el selector d\'entrades quan prems el botó Input del comandament.</string>
     <string name="home_key_name">Botó d\'inici</string>
-    <string name="home_key_description">Fa que el botó d\'inici del comandament obri aquest llançador.</string>
+    <string name="home_key_description">Obre Orbit quan prems Inici i quan apareix la pantalla d’inici pròpia del televisor, i permet que els mòbils que emparellis amb aquest televisor en siguin el comandament: premen, assenyalen i escriuen. Per fer-ho, veu quins botons del comandament prems, quina aplicació hi ha oberta i els botons i quadres de text de la pantalla. Retorna a cada aplicació l’últim volum que hi vas posar, cobreix la pantalla quan s’acaba el «Temps dels infants», apaga el televisor quan s’acaba el teu temporitzador, tanca les aplicacions quan prems «Esborra-ho tot» i fa captures de pantalla per a les aplicacions recents, per als taulers del mateix Orbit i, mentre l’Ajuda estigui oberta al teu mòbil, per a aquest mòbil.</string>
     <string name="card_prompt_title">Targeta nova de %1$s</string>
     <string name="card_prompt_body">%1$s pot mostrar una targeta a la pantalla d\'inici. Si la mantens amagada, la icona habitual de l\'aplicació es queda com està.</string>
     <string name="card_prompt_names">La targeta es diu «%1$s». L\'aplicació és «%2$s».</string>

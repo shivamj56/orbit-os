@@ -73,7 +73,7 @@
     <string name="enable">Activer</string>
     <string name="input_key_service_description">Ouvre le sélecteur d’entrée quand on appuie sur le bouton Entrée de la télécommande.</string>
     <string name="home_key_name">Bouton Accueil</string>
-    <string name="home_key_description">Fait en sorte que le bouton Accueil de la télécommande ouvre ce lanceur.</string>
+    <string name="home_key_description">Ouvre Orbit quand vous appuyez sur Accueil et quand l’écran d’accueil d’origine de la TV apparaît, et permet aux téléphones que vous associez à cette TV d’en être la télécommande : ils appuient, pointent et saisissent du texte. Pour cela, il voit sur quels boutons de la télécommande vous appuyez, quelle appli est ouverte, et les boutons et zones de texte à l’écran. Il rétablit pour chaque appli le dernier volume que vous y avez réglé, recouvre l’écran quand le Temps des enfants est terminé, met la TV en veille à la fin de votre minuteur, ferme les applis quand vous appuyez sur « Tout effacer » et prend des captures d’écran pour les applis récentes, pour les propres panneaux d’Orbit et, tant que l’Aide est ouverte sur votre téléphone, pour ce téléphone.</string>
     <string name="card_prompt_title">Nouvelle carte de %1$s</string>
     <string name="card_prompt_body">%1$s peut afficher une carte sur votre écran d’accueil. Si vous la gardez masquée, la vignette habituelle de l’appli reste telle quelle.</string>
     <string name="card_prompt_names">La carte s’appelle « %1$s ». L’appli s’appelle « %2$s ».</string>
@@ -150,7 +150,7 @@
         <item quantity="other">%1$d applis</item>
     </plurals>
     <string name="trial_pill">Essai d’Orbit · il reste %1$s</string>
-    <string name="trial_pill_hint">Home vous ramène à votre TV</string>
+    <string name="trial_pill_hint">Accueil vous ramène à votre TV</string>
     <string name="trial_end_title">C’était Orbit OS</string>
     <string name="trial_end_body">Votre TV revient maintenant à son propre écran d’accueil. Orbit n’y a rien changé : Orbit Home reste seulement comme appli jusqu’à ce que vous choisissiez.</string>
     <string name="trial_end_next">Pour garder Orbit, choisissez Configurer Orbit OS dans l’appli Orbit de votre téléphone. Pour le retirer, choisissez Retirer Orbit au même endroit.</string>

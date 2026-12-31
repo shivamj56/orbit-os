@@ -4,8 +4,8 @@
     <string name="wifi">无线网络</string>
     <string name="settings">设置</string>
     <string name="home_settings">选择默认桌面</string>
-    <string name="home_settings_help">选择原始桌面即可关闭简洁桌面的默认桌面状态；需要切回时选择简洁桌面。原始桌面必须仍处于启用状态；若安装脚本已停用它，请先用恢复脚本启用。电视还须提供系统桌面选择页。</string>
-    <string name="launcher_settings">简洁桌面设置</string>
+    <string name="home_settings_help">选择原始桌面即可不再将 Orbit OS 用作默认桌面；需要切回时选择 Orbit OS。原始桌面必须仍处于启用状态；若安装脚本已停用它，请先用恢复脚本启用。电视还须提供系统桌面选择页。</string>
+    <string name="launcher_settings">桌面设置</string>
     <string name="native_settings">原生设置</string>
     <string name="columns_label">每行应用数量</string>
     <string name="rows_below_dock_label">程序坞下方行数</string>
@@ -60,7 +60,7 @@
     <string name="vpn_off">VPN 已关闭</string>
     <string name="input_key_service_description">按下遥控器的“输入”键时打开输入源切换器。</string>
     <string name="home_key_name">主页键</string>
-    <string name="home_key_description">让遥控器的主页键打开此桌面。</string>
+    <string name="home_key_description">在您按主屏幕键时，以及电视自带的主屏幕出现时，打开 Orbit，并让您与这台电视配对的手机充当电视的遥控器：可以按键、移动指针和输入文字。为此，它会查看您在遥控器上按了哪些按键、哪个应用处于打开状态，以及屏幕上的按钮和文本框。它会让每个应用恢复您上次在其中设置的音量，在“儿童时间”结束时遮住屏幕，在您的睡眠定时结束时让电视休眠，在您按“全部清除”时关闭应用，并截取屏幕画面，供“最近使用的应用”和 Orbit 自己的面板使用；当您的手机上打开“协助”时，也供该手机使用。</string>
     <string name="card_prompt_title">来自 %1$s 的新卡片</string>
     <string name="card_prompt_body">%1$s 可以在主屏幕显示卡片。保持隐藏时，应用的普通图标保持不变。</string>
     <string name="card_prompt_names">卡片名为“%1$s”，应用为“%2$s”。</string>

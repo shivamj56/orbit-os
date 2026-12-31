@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app stores' film (src/play/res/raw/boot_intro.mp4) is the other one without its first 1.4 s, which show the Google TV
+     logo:
+     ffmpeg -i ../main/res/raw/boot_intro.mp4 -filter_complex "[0:v]trim=start=1.4,setpts=PTS-STARTPTS,fade=t=in:st=0:d=0.3[v];
+     [0:a]atrim=start=1.4,asetpts=PTS-STARTPTS,afade=t=in:st=0:d=0.12[a]" ... -->
+<resources>
+    <integer name="boot_intro_leave_ms">4240</integer>
+</resources>

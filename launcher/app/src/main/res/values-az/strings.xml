@@ -73,7 +73,7 @@
     <string name="enable">Aktiv et</string>
     <string name="input_key_service_description">Pultdakı Giriş düyməsi basılanda giriş dəyişdiricisini açır.</string>
     <string name="home_key_name">Ana ekran düyməsi</string>
-    <string name="home_key_description">Pultdakı Ana ekran düyməsinin bu launcher-i açmasını təmin edir.</string>
+    <string name="home_key_description">Ana ekran düyməsini basanda və televizorun öz ana ekranı açılanda Orbit-i açır və bu televizorla cütləşdirdiyiniz telefonların onun pultu olmasına imkan verir: telefonlar düymələri basır, göstərir və yazır. Bunun üçün pultda basdığınız düymələri, hansı tətbiqin açıq olduğunu, həmçinin ekrandakı düymələri və mətn qutularını görür. Hər tətbiqdə son dəfə təyin etdiyiniz səs səviyyəsini bərpa edir, Uşaq vaxtı bitəndə ekranı örtür, taymeriniz bitəndə televizoru yuxu rejiminə keçirir, Hamısını təmizlə düyməsini basanda tətbiqləri bağlayır və ekranın şəklini çəkir: son tətbiqlər üçün, Orbit-in öz panelləri üçün və telefonunuzda Kömək açıq olanda həmin telefon üçün.</string>
     <string name="card_prompt_title">%1$s-dan yeni kart</string>
     <string name="card_prompt_body">%1$s ana ekranınızda kart göstərə bilər. Gizli saxlasanız, tətbiqin adi kartı olduğu kimi qalır.</string>
     <string name="card_prompt_names">Kartın adı \'%1$s\'-dir. Tətbiq \'%2$s\'-dir.</string>

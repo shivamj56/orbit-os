@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="inputs">Insette</string>
+    <string name="inputs">Invoere</string>
     <string name="wifi">Wi-Fi</string>
     <string name="settings">Instellings</string>
-    <string name="choose_input">Insette</string>
+    <string name="choose_input">Invoere</string>
     <string name="connected">Gekoppel</string>
     <string name="standby">Bystand</string>
     <string name="not_connected">Geen toestel</string>
     <string name="live_tv">Live TV</string>
-    <string name="no_inputs">Geen insette gevind nie</string>
-    <string name="more_inputs">Meer insette</string>
+    <string name="no_inputs">Geen invoere gevind nie</string>
+    <string name="more_inputs">Meer invoere</string>
     <string name="good_morning">Goeiemôre</string>
     <string name="good_afternoon">Goeie middag</string>
     <string name="good_evening">Goeienaand</string>
@@ -71,9 +71,9 @@
     <string name="on">Aan</string>
     <string name="off">Af</string>
     <string name="enable">Aktiveer</string>
-    <string name="input_key_service_description">Maak die insetwisselaar oop wanneer die afstandsbeheer se Inset-knoppie gedruk word.</string>
+    <string name="input_key_service_description">Maak die invoerwisselaar oop wanneer die afstandsbeheer se Invoer-knoppie gedruk word.</string>
     <string name="home_key_name">Tuis-knoppie</string>
-    <string name="home_key_description">Laat die afstandsbeheer se Tuis-knoppie hierdie lanseerder oopmaak.</string>
+    <string name="home_key_description">Maak Orbit oop wanneer jy die Tuis-knoppie druk en wanneer die TV se eie tuisskerm verskyn, en laat die fone wat jy aan hierdie TV koppel, sy afstandbeheer wees: hulle druk, wys en tik. Daarvoor sien dit watter knoppies jy op die afstandbeheer druk, watter toepassing oop is, en die knoppies en tekskassies op die skerm. Dit herstel in elke toep die volume wat jy laas daar gestel het, bedek die skerm wanneer Kinders se kyktyd verby is, laat die TV slaap wanneer jou slaaptydhouer eindig, maak toepassings toe wanneer jy “Vee alles uit” druk, en neem foto’s van die skerm vir die onlangse toepassings, vir Orbit se eie panele en, terwyl Hulp op jou foon oop is, vir daardie foon.</string>
     <string name="card_prompt_title">Nuwe kaart van %1$s</string>
     <string name="card_prompt_body">%1$s kan ’n kaart op jou tuisskerm wys. As jy dit versteek hou, bly die toepassing se gewone teël soos dit is.</string>
     <string name="card_prompt_names">Die kaart heet ‘%1$s’. Die toepassing heet ‘%2$s’.</string>
@@ -119,7 +119,7 @@
     <string name="race_kicker">Rondte %1$d · %2$s · %3$s</string>
     <string name="race_kicker_no_place">Rondte %1$d · %2$s</string>
     <string name="race_next">%1$s oor %2$s</string>
-    <string name="race_lights_out">Aftrap oor %1$s</string>
+    <string name="race_lights_out">Wegspring oor %1$s</string>
     <string name="race_live">%1$s · live</string>
     <string name="race_finished">Geruite vlag</string>
     <string name="race_practice_1">Oefening 1</string>
@@ -149,7 +149,7 @@
         <item quantity="other">%1$d toepassings</item>
     </plurals>
     <string name="trial_pill">Orbit word probeer · %1$s oor</string>
-    <string name="trial_pill_hint">Home gaan terug na jou TV</string>
+    <string name="trial_pill_hint">Tuis gaan terug na jou TV</string>
     <string name="trial_end_title">Dit was Orbit OS</string>
     <string name="trial_end_body">Jou TV gaan nou terug na sy eie tuisskerm. Orbit het niks daarop verander nie: Orbit Home bly net as \'n toepassing totdat jy kies.</string>
     <string name="trial_end_next">Om Orbit te hou, kies Stel Orbit OS op in die Orbit-toepassing op jou foon. Om dit af te haal, kies Verwyder Orbit daar.</string>

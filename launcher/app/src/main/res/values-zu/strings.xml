@@ -73,7 +73,7 @@
     <string name="enable">Vula</string>
     <string name="input_key_service_description">Ivula isishintshi sokufakwayo lapho kucindezelwa inkinobho Yokufakwayo ye-remote.</string>
     <string name="home_key_name">Inkinobho yasekhaya</string>
-    <string name="home_key_description">Yenza inkinobho yasekhaya ye-remote ivule le launcher.</string>
+    <string name="home_key_description">Ivula i-Orbit lapho ucindezela inkinobho yasekhaya nalapho kuvela isikrini se-TV sasekhaya, futhi ivumela amafoni owabhangqa nale TV ukuthi abe yi-remote yayo: ayacindezela, ayakhomba futhi ayathayipha. Ukuze yenze lokho, ibona izinkinobho ozicindezelayo ku-remote, ukuthi iyiphi i-app evuliwe, nezinkinobho namabhokisi ombhalo esikrinini. Ibuyisela ivolumu ye-app ngayinye ezingeni ogcine ukulisetha kuyo, imboza isikrini lapho Isikhathi sezingane siphela, ilalisa i-TV lapho isibali sesikhathi sakho sokulala siphela, ivala ama-app lapho ucindezela u-“Sula konke”, futhi ithatha izithombe zesikrini ukuze zisetshenziswe kuma-app akamuva, kumaphaneli e-Orbit ngokwayo futhi, ngenkathi Usizo luvuliwe efonini yakho, kuleyo foni.</string>
     <string name="card_prompt_title">Ikhadi elisha lika-%1$s</string>
     <string name="card_prompt_body">I-%1$s ingabonisa ikhadi esikrinini sakho sasekhaya. Ukulifihla kuyeka ithayela elijwayelekile le-app njengoba linjalo.</string>
     <string name="card_prompt_names">Ikhadi lithiwa ‘%1$s’. I-app ithiwa ‘%2$s’.</string>

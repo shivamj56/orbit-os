@@ -73,7 +73,7 @@
     <string name="enable">Įjungti</string>
     <string name="input_key_service_description">Atidaro įvesties perjungiklį, kai paspaudžiamas pulto mygtukas Įvestis.</string>
     <string name="home_key_name">Mygtukas Pagrindinis</string>
-    <string name="home_key_description">Pulto mygtukas Pagrindinis atidaro šią paleidimo programą.</string>
+    <string name="home_key_description">Atidaro Orbit, kai paspaudžiate Pagrindinis ir kai pasirodo paties televizoriaus pagrindinis ekranas, ir leidžia telefonams, kuriuos susiejate su šiuo televizoriumi, būti jo pulteliu: jie spaudžia mygtukus, judina žymeklį ir rašo. Tam paslauga mato, kurie pultelio mygtukai spaudžiami, kuri programa atidaryta ir kokie mygtukai bei teksto laukai yra ekrane. Ji grąžina kiekvienai programai garsumą, kurį joje paskutinį kartą nustatėte, uždengia ekraną, kai baigiasi Vaikų laikas, užmigdo televizorių, kai baigiasi jūsų miego laikmačio laikas, uždaro programas, kai paspaudžiate Išvalyti viską, ir daro ekrano nuotraukas naujausioms programoms, pačios Orbit skydeliams ir, kol jūsų telefone atidaryta Pagalba, tam telefonui.</string>
     <string name="card_prompt_title">Nauja kortelė iš: %1$s</string>
     <string name="card_prompt_body">%1$s gali rodyti kortelę jūsų pagrindiniame ekrane. Palikus ją paslėptą, įprasta programos plytelė nesikeičia.</string>
     <string name="card_prompt_names">Kortelė vadinasi „%1$s“. Programa yra „%2$s“.</string>

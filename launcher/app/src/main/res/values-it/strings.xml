@@ -73,7 +73,7 @@
     <string name="enable">Attiva</string>
     <string name="input_key_service_description">Apre il selettore degli ingressi quando si preme il tasto Input del telecomando.</string>
     <string name="home_key_name">Tasto Home</string>
-    <string name="home_key_description">Fa aprire questo launcher dal tasto Home del telecomando.</string>
+    <string name="home_key_description">Apre Orbit quando premi Home e quando compare la schermata Home originale della TV, e permette ai telefoni che associ a questa TV di farle da telecomando: premono, puntano e scrivono. Per farlo, vede quali pulsanti del telecomando premi, quale app è aperta e i pulsanti e le caselle di testo sullo schermo. Riporta ogni app all’ultimo volume che le hai dato, copre lo schermo quando finisce il “Tempo bimbi”, mette la TV in sospensione quando scade il tuo timer, chiude le app quando premi “Cancella tutto” e cattura immagini dello schermo per le app recenti, per i pannelli propri di Orbit e, mentre l’Aiuto è aperto sul tuo telefono, per quel telefono.</string>
     <string name="card_prompt_title">Nuova scheda da %1$s</string>
     <string name="card_prompt_body">%1$s può mostrare una scheda nella schermata Home. Se la lasci nascosta, il riquadro normale dell\'app resta com\'è.</string>
     <string name="card_prompt_names">La scheda si chiama \'%1$s\'. L\'app è \'%2$s\'.</string>

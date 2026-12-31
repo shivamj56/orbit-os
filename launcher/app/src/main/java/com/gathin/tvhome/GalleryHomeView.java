@@ -59,6 +59,8 @@ final class GalleryHomeView extends View {
         void onGallerySearch(boolean voice);
         void onGalleryTopButton(int which);
         void onGalleryRecent(RecentVideos.Item item, ActivityOptions options);
+        /** Back with nothing left to go back from here: true when it left Orbit. */
+        boolean onGalleryBack();
     }
 
     static final int TOP_INPUTS = 0, TOP_WIFI = 1, TOP_SETTINGS = 2;
@@ -502,7 +504,7 @@ final class GalleryHomeView extends View {
     }
 
     private String named(String title) {
-        return greetingName.isEmpty() ? title : title + ", " + greetingName;
+        return greetingName.isEmpty() ? title : Words.t("{greeting}, {name}", "greeting", title, "name", greetingName);
     }
 
     void openAfterFilm() {
@@ -976,7 +978,7 @@ final class GalleryHomeView extends View {
             case KeyEvent.KEYCODE_ESCAPE:
                 if (up) {
                     if (zone != ZONE_CARDS) setZone(ZONE_CARDS);
-                    else onHomePressedOnHome();
+                    else if (!host.onGalleryBack()) onHomePressedOnHome();
                 }
                 return true;
             default:

@@ -56,7 +56,7 @@
     <string name="enable">Activar</string>
     <string name="input_key_service_description">Abre\'l seleutor d\'entraes al calcar el botón d\'Entrada del mandu.</string>
     <string name="home_key_name">Botón d\'Aniciu</string>
-    <string name="home_key_description">Fai que\'l botón d\'Aniciu del mandu abra esti llanzador.</string>
+    <string name="home_key_description">Abre Orbit cuando primes el botón Aniciu y cuando apaez la pantalla d’aniciu orixinal de la TV, y dexa que los teléfonos qu’empareyes con esta TV seyan el so mando: primen botones, mueven el punteru y escriben. Pa eso ve qué botones primes nel mando, qué aplicación ta abierta, y los botones y les caxes de testu de la pantalla. Devuelve a cada aplicación l’últimu volume que-y punxesti, cubre la pantalla cuando acaba’l «Tiempu de los neños», apaga la TV cuando acaba’l to temporizador, zarra aplicaciones cuando primes «Borrar too», y saca imáxenes de la pantalla pa les aplicaciones recientes, pa los paneles del propiu Orbit y, mentanto l’Ayuda tea abierta nel to teléfonu, pa esi teléfonu.</string>
     <string name="card_prompt_title">Nueva tarxeta de %1$s</string>
     <string name="card_prompt_body">%1$s pue amosar una tarxeta na to pantalla d\'aniciu. Si la caltienes ancultada, l\'iconu normal de l\'aplicación queda como ta.</string>
     <string name="card_prompt_names">La tarxeta llámase «%1$s». L\'aplicación ye «%2$s».</string>

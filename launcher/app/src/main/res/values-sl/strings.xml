@@ -73,7 +73,7 @@
     <string name="enable">Vklopi</string>
     <string name="input_key_service_description">Odpre preklopnik vhodov, ko pritisnete gumb Vhod na daljinskem upravljalniku.</string>
     <string name="home_key_name">Gumb Domov</string>
-    <string name="home_key_description">Poskrbi, da gumb Domov na daljinskem upravljalniku odpre ta zaganjalnik.</string>
+    <string name="home_key_description">Odpre Orbit, ko pritisnete Domov in ko se pojavi prvotni domači zaslon televizorja, ter omogoči, da so telefoni, ki jih seznanite s tem televizorjem, njegov daljinski upravljalnik: pritiskajo gumbe, premikajo kazalec in tipkajo. Za to vidi, katere gumbe pritisnete na daljinskem upravljalniku, katera aplikacija je odprta, ter gumbe in besedilna polja na zaslonu. Vsaki aplikaciji vrne glasnost, ki ste jo nazadnje nastavili v njej, prekrije zaslon, ko se Otroški čas konča, uspava televizor, ko se vaš časovnik izteče, zapre aplikacije, ko pritisnete Počisti vse, in naredi posnetke zaslona za nedavne aplikacije, za Orbitove lastne plošče in, medtem ko je v vašem telefonu odprta Pomoč, za ta telefon.</string>
     <string name="card_prompt_title">Nova kartica iz aplikacije %1$s</string>
     <string name="card_prompt_body">Aplikacija %1$s lahko na vašem domačem zaslonu prikaže kartico. Če jo obdržite skrito, običajna ploščica aplikacije ostane nespremenjena.</string>
     <string name="card_prompt_names">Kartica se imenuje »%1$s«. Aplikacija se imenuje »%2$s«.</string>

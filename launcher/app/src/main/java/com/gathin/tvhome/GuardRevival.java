@@ -22,6 +22,7 @@ public class GuardRevival extends NotificationListenerService {
     @Override
     public void onListenerConnected() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) WatchHistory.listenerConnected();
+        SetupActivity.playingUp(this);
         UserManager users = getSystemService(UserManager.class);
         if (users != null && !users.isUserUnlocked()) {
             if (unlocked != null) return;

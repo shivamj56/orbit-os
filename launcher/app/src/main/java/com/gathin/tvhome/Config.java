@@ -682,9 +682,34 @@ final class Config {
         for (String pkg : topBarApps) if (!hidden.contains(pkg)) hidden.add(pkg);
         // A theme push or reset invalidates choices made on the TV. On first use, remember the
         // current theme without clearing choices from an older launcher version.
+        // A TV that was set up on the TV itself (SelfSetup) names no launcher in its theme: it is found there.
+        if (stockHomeRedirect.isEmpty()) stockHomeRedirect = SelfSetup.redirect(ctx);
         SharedPreferences choices = ctx.getSharedPreferences(SETTINGS_NAME, Context.MODE_PRIVATE);
         // Unmounted storage looks like a theme reset; compare only once the file is readable.
         if (mounted) syncThemeChoices(choices, dir, file);
+        // The layout chosen on the phone, as values the theme could have set; the row and column choices below win.
+        switch (choices.getString(Look.LAYOUT_KEY, "")) {
+            case Look.CINEMA:
+                dockRow = true;
+                singleRow = false;
+                cinematic = true;
+                rowsBelow = 0;
+                break;
+            case Look.DOCK:
+                dockRow = true;
+                singleRow = false;
+                cinematic = false;
+                rowsBelow = 0;
+                break;
+            case Look.GRID:
+                dockRow = false;
+                singleRow = false;
+                cinematic = false;
+                rowsBelow = 2;
+                break;
+            default:
+                break;
+        }
         int chosenColumns = choices.getInt("columns", columns);
         if (chosenColumns >= 4 && chosenColumns <= 7) columns = chosenColumns;
         int chosenRows = choices.getInt(ROWS_BELOW_DOCK_KEY, rowsBelow);
@@ -698,6 +723,13 @@ final class Config {
         if (!wallpaperEnabled) wallpaper = null;
         int rotationMinutes = json == null ? 0 : integer(json, "wallpaper_rotation_minutes", 0, 0, 1440);
         int wallpaperDim = json == null ? 0 : integer(json, "wallpaper_dim", 0, 0, 90);
+        if (Look.PICTURE.equals(choices.getString(WALLPAPER_CHOICE_KEY, null))) {
+            // A person's own picture: with the darkness they chose, in all its colours (a sky shows bands in 565), and
+            // without the focused app's glow over it.
+            wallpaperDim = choices.getInt(Look.DIM_KEY, Look.DIM);
+            wallpaperTrueColor = true;
+            ambientGlow = false;
+        }
         int dockOpacity = json == null ? 100 : integer(json, "dock_opacity", 100, 30, 100);
         dockOpacity = chosenDockOpacity(choices.getInt(DOCK_OPACITY_KEY, -1), dockOpacity);
         clockFormat = choices.getString(CLOCK_FORMAT_KEY, clockFormat);
@@ -784,12 +816,13 @@ final class Config {
             SharedPreferences.Editor editor = choices.edit();
             if (!"absent".equals(token)) editor.remove("columns").remove("animations")
                     .remove("advanced_effects").remove(ROWS_BELOW_DOCK_KEY).remove(WALLPAPER_CHOICE_KEY)
-                    .remove(DOCK_OPACITY_KEY).remove(CLOCK_FORMAT_KEY);
+                    .remove(DOCK_OPACITY_KEY).remove(CLOCK_FORMAT_KEY).remove(Look.LAYOUT_KEY).remove(Look.DIM_KEY);
             editor.putString(THEME_SIGNATURE_KEY, signature).commit();
         } else if (!seen.equals(signature)) {
             choices.edit().remove("columns").remove("animations").remove("advanced_effects")
                     .remove(ROWS_BELOW_DOCK_KEY).remove(WALLPAPER_CHOICE_KEY).remove(DOCK_OPACITY_KEY)
-                    .remove(CLOCK_FORMAT_KEY).putString(THEME_SIGNATURE_KEY, signature).commit();
+                    .remove(CLOCK_FORMAT_KEY).remove(Look.LAYOUT_KEY).remove(Look.DIM_KEY)
+                    .putString(THEME_SIGNATURE_KEY, signature).commit();
         }
     }
 

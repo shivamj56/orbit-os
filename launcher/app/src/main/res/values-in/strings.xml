@@ -54,7 +54,7 @@
     <string name="enable">Aktifkan</string>
     <string name="input_key_service_description">Membuka pengalih input saat tombol Input pada remote ditekan.</string>
     <string name="home_key_name">Tombol beranda</string>
-    <string name="home_key_description">Membuat tombol Beranda pada remote membuka antarmuka ini.</string>
+    <string name="home_key_description">Membuka Orbit saat Anda menekan tombol Beranda dan saat layar utama asli TV muncul, serta memungkinkan ponsel yang Anda sambungkan dengan TV ini menjadi remote-nya: ponsel itu menekan tombol, menggerakkan pointer, dan mengetik. Untuk itu, layanan ini melihat tombol yang Anda tekan di remote, aplikasi mana yang terbuka, serta tombol dan kotak teks di layar. Layanan ini mengembalikan volume setiap aplikasi ke volume yang terakhir Anda atur di aplikasi itu, menutupi layar saat Waktu anak berakhir, mengalihkan TV ke mode tidur saat timer tidur Anda berakhir, menutup aplikasi saat Anda menekan Hapus semua, dan mengambil gambar layar untuk aplikasi terbaru, untuk panel Orbit sendiri, dan, selama Bantuan terbuka di ponsel Anda, untuk ponsel itu.</string>
     <string name="card_prompt_title">Kartu baru dari %1$s</string>
     <string name="card_prompt_body">%1$s dapat menampilkan kartu di layar beranda Anda. Membiarkannya tersembunyi membuat tile normal aplikasi tidak berubah.</string>
     <string name="card_prompt_names">Kartu bernama \'%1$s\'. Aplikasinya \'%2$s\'.</string>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Where res/raw/boot_intro.mp4 starts handing over to Home (BootIntro): the moment of its last line, in ms. -->
+<resources>
+    <integer name="boot_intro_leave_ms">5640</integer>
+</resources>

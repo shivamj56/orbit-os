@@ -184,6 +184,13 @@
          after a HOME_KEY_SERVICE=1 rebuild. Leave empty to omit. -->
     <integer-array name="settings_key_keycodes">
     </integer-array>
+    <!-- The Control Center opens on a remote's Menu button too, and on the Xiaomi TV+ button. false: on the Settings button
+         only, and Menu stays the menu of the app in front (src/play). -->
+    <bool name="panel_on_menu_key">true</bool>
+    <!-- What Orbit Home itself fetches from the internet to show: the words of the song that plays (LRCLIB), and the cricket
+         score (ESPNcricinfo's public feed). false: neither is offered, and nothing is asked anywhere (src/play). -->
+    <bool name="song_words">true</bool>
+    <bool name="cricket_score">true</bool>
     <!-- What those Settings buttons open: false, the TV's Settings; true, a small glass panel at the top right
          with TV settings, Display, Network, Apps (re-enable an app) and Launcher settings, over whatever is on screen.
          Both keys can also be set from a theme's config.json ("settings_key_keycodes": [83]). -->
@@ -286,8 +293,6 @@
     <string name="greeting_name" translatable="false"></string>
     <!-- The town for the weather beside the date on the gallery Home; empty uses Android's last known position. -->
     <string name="weather_city" translatable="false"></string>
-    <!-- India's match in the TV Island: the key of a free CricketData.org account (100 reads a day). Empty: off. -->
-    <string name="cricket_api_key" translatable="false"></string>
     <!-- Orbit from anywhere (phone/SPEC.md): the Firebase project the phone app and this TV meet in. Set them in the
          theme's config.json ("orbit_api_key", "orbit_database_url") so they stay on the TV; empty: Orbit over the Wi-Fi
          only, and the TV never shows a link code. -->

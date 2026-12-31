@@ -128,6 +128,11 @@ final class WallpaperPlayer {
         }
     }
 
+    /** There is a picture behind Home: its view is the lowest one in the root. */
+    boolean shown() {
+        return image.getParent() != null;
+    }
+
     void start() {
         active = true;
         update();

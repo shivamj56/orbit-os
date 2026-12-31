@@ -73,7 +73,7 @@
     <string name="enable">Ieslēgt</string>
     <string name="input_key_service_description">Atver ieejas pārslēdzēju, kad tiek nospiesta pults poga Ieeja.</string>
     <string name="home_key_name">Poga Sākums</string>
-    <string name="home_key_description">Pults poga Sākums atver šo palaišanas programmu.</string>
+    <string name="home_key_description">Atver Orbit, kad nospiežat Sākums un kad parādās paša televizora sākuma ekrāns, un ļauj tālruņiem, kurus savienojat pārī ar šo televizoru, būt par tā pulti: tie spiež pogas, pārvieto kursoru un raksta. Šim nolūkam pakalpojums redz, kuras pults pogas tiek nospiestas, kura lietotne ir atvērta un kādas pogas un teksta lauki ir ekrānā. Tas atjauno katrā lietotnē skaļumu, ko tajā pēdējoreiz iestatījāt, aizsedz ekrānu, kad beidzas Bērnu laiks, iemidzina televizoru, kad beidzas jūsu miega taimera laiks, aizver lietotnes, kad nospiežat Notīrīt visu, un uzņem ekrāna attēlus nesenajām lietotnēm, paša Orbit paneļiem un, kamēr jūsu tālrunī ir atvērta Palīdzība, šim tālrunim.</string>
     <string name="card_prompt_title">Jauna kartīte no: %1$s</string>
     <string name="card_prompt_body">%1$s var rādīt kartīti jūsu sākuma ekrānā. Ja to paturēsit paslēptu, lietotnes ierastā flīze paliks nemainīta.</string>
     <string name="card_prompt_names">Kartītes nosaukums ir “%1$s”. Lietotne ir “%2$s”.</string>

@@ -73,7 +73,7 @@
     <string name="enable">Aktibatu</string>
     <string name="input_key_service_description">Sarrera-hautatzailea irekitzen du urrutiko aginteko Sarrera botoia sakatzean.</string>
     <string name="home_key_name">Hasiera botoia</string>
-    <string name="home_key_description">Urrutiko aginteko Hasiera botoiak launcher hau ireki dezan egiten du.</string>
+    <string name="home_key_description">Orbit irekitzen du Hasiera sakatzen duzunean eta telebistaren jatorrizko hasierako pantaila agertzen denean, eta telebista honekin parekatzen dituzun telefonoei haren urrutiko agintea izaten uzten die: sakatu, seinalatu eta idatzi egiten dute. Horretarako, urrutiko agintean zein botoi sakatzen dituzun, zein aplikazio dagoen irekita eta pantailako botoiak eta testu-koadroak ikusten ditu. Aplikazio bakoitzari jarri zenion azken bolumena itzultzen dio, pantaila estaltzen du “Haurren denbora” amaitzen denean, telebista itzaltzen du zure tenporizadorea amaitzen denean, aplikazioak ixten ditu “Garbitu dena” sakatzen duzunean, eta pantaila-argazkiak ateratzen ditu azken aplikazioetarako, Orbiten beraren paneletarako eta, Laguntza zure telefonoan irekita dagoen bitartean, telefono horretarako.</string>
     <string name="card_prompt_title">%1$s(r)en txartel berria</string>
     <string name="card_prompt_body">%1$s(e)k txartel bat erakutsi dezake zure hasierako pantailan. Ezkutatuta mantentzen baduzu, aplikazioaren ohiko lauza lehen bezala geratzen da.</string>
     <string name="card_prompt_names">Txartelaren izena «%1$s» da. Aplikazioarena «%2$s» da.</string>

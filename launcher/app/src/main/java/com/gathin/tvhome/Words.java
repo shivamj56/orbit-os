@@ -57,6 +57,7 @@ final class Words {
             "Ready as {name}",
             "On · visible as {name}",
             "Open {address} on your phone",
+            "On your phone, open Screen Cast and choose {name}.",
             "Phone code   {code}",
             "Orbit link code   {code}",
             "{name} can see this screen",
@@ -68,13 +69,15 @@ final class Words {
             "Last opened {when}",
     };
 
+    private static final List<String> RIGHT_TO_LEFT = java.util.Arrays.asList("ar", "fa", "he", "ur");
     private static final Pattern VALUE = Pattern.compile("\\{(\\w+)\\}");
-    /** "Connected   ·   80%", "Sunny · Family room": parts around a dot are translated one by one. */
-    private static final Pattern DOT = Pattern.compile("\\s+·\\s+");
+    /** "Connected   ·   80%", "Sunny · Family room", "Network   Home-5G": parts around a dot or a gap are translated one by one. */
+    private static final Pattern DOT = Pattern.compile("\\s+·\\s+| {3,}");
 
     private static Context app;
     private static String loadedFor;
     private static Locale locale = Locale.ENGLISH;
+    private static boolean rightToLeft;
     private static Map<String, Object> table = Collections.emptyMap();
     private static List<Matcher> patterns = Collections.emptyList();
     private static List<String> patternKeys = Collections.emptyList();
@@ -99,7 +102,18 @@ final class Words {
         return english;
     }
 
+    /** A name that somebody gave (a Wi-Fi, a TV, headphones): shown as it is, also where it is a word of ours, like "Home". */
+    static synchronized String name(String given) {
+        refresh();
+        // With a mark at its end that has no width, so that it is no key of the table.
+        return given != null && table.containsKey(given) ? given + "\u200B" : given;
+    }
+
     static synchronized String t(String english) {
+        return runs(text(english));
+    }
+
+    private static String text(String english) {
         refresh();
         Object v = table.get(english);
         if (v instanceof String && !((String) v).isEmpty()) return (String) v;
@@ -110,9 +124,30 @@ final class Words {
         return english;
     }
 
+    /**
+     * A text of a language written from right to left that begins with a Latin word ("Orbit …", an app's name) is taken for one
+     * that runs the other way, and its words change places: a mark without a width in front says how it runs.
+     */
+    private static String runs(String text) {
+        if (!rightToLeft) return text;
+        boolean latinFirst = false;
+        for (int i = 0; i < text.length(); i++) {
+            byte runs = Character.getDirectionality(text.charAt(i));
+            boolean right = runs == Character.DIRECTIONALITY_RIGHT_TO_LEFT || runs == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC;
+            if (right) return latinFirst ? "\u200F" + text : text;
+            if (runs == Character.DIRECTIONALITY_LEFT_TO_RIGHT) latinFirst = true;
+        }
+        return text;
+    }
+
+    /** Digits in groups ("123 456"), which stay in their order in a line that runs from right to left. */
+    static String digits(String groups) {
+        return "\u202A" + groups + "\u202C";
+    }
+
     /** t() with values: Words.t("Open {app}", "app", name). */
     static String t(String english, Object... nameValues) {
-        return fill(t(english), nameValues);
+        return runs(fill(text(english), nameValues));
     }
 
     /** A count: the "other" English form is the key, {n} is the number. */
@@ -124,7 +159,7 @@ final class Words {
         all[0] = "n";
         all[1] = n;
         System.arraycopy(nameValues, 0, all, 2, nameValues.length);
-        return fill(form, all);
+        return runs(fill(form, all));
     }
 
     /** A text as it reaches the screen, put together or not: its translation, or itself. */
@@ -134,9 +169,18 @@ final class Words {
         if (table.isEmpty()) return text;
         String seen = SEEN.get(text);
         if (seen != null) return seen;
-        String out = translate(text, 0);
+        String out = runs(translate(text, 0));
         SEEN.put(text, out);
-        return out;
+        return done(out);
+    }
+
+    /**
+     * In the TV's language already, whole or cut to its room: tm() leaves it alone from now on, though it may read like one of
+     * the English PATTERNS (Dutch texts, too, begin with "Open …"). Not a word that is English for something else.
+     */
+    static synchronized String done(String shown) {
+        if (shown != null && !table.isEmpty() && !table.containsKey(shown)) SEEN.put(shown, shown);
+        return shown;
     }
 
     private static String translate(String text, int depth) {
@@ -148,11 +192,11 @@ final class Words {
             String key = patternKeys.get(i);
             Object entry = table.get(key);
             List<String> names = names(key);
+            // All of them first: a value is translated through these same matchers, this one too, which then forgets the rest.
+            String[] found = new String[names.size()];
+            for (int g = 0; g < found.length; g++) found[g] = m.group(g + 1);
             Map<String, String> values = new HashMap<>();
-            for (int g = 0; g < names.size(); g++) {
-                String value = m.group(g + 1);
-                values.put(names.get(g), depth < 2 ? translate(value, depth + 1) : value);
-            }
+            for (int g = 0; g < found.length; g++) values.put(names.get(g), depth < 2 ? translate(found[g], depth + 1) : found[g]);
             long count = parseCount(values.get("n"));
             String form = form(entry, count);
             if (form == null) continue;
@@ -273,6 +317,7 @@ final class Words {
         Locale.setDefault(l);
         loadedFor = codeFor(l);
         locale = l;
+        rightToLeft = RIGHT_TO_LEFT.contains(loadedFor);
         SEEN.clear();
         plural = null;
         use(read);
@@ -285,6 +330,7 @@ final class Words {
         if (code.equals(loadedFor)) return;
         loadedFor = code;
         locale = now;
+        rightToLeft = RIGHT_TO_LEFT.contains(code);
         SEEN.clear();
         table = Collections.emptyMap();
         patterns = Collections.emptyList();

@@ -29,7 +29,7 @@
     <string name="home_settings_help">Izaberite originalni početni ekran da Orbit OS više ne bude podrazumevan ili izaberite Orbit OS da se vratite. Originalni pokretač mora biti omogućen, a TV mora podržavati izbor početnog ekrana. Ako je isključen, prvo koristite skriptu za vraćanje.</string>
     <string name="input_key_service_description">Otvara izbor ulaza kada se na daljinskom pritisne dugme Input.</string>
     <string name="home_key_name">Dugme Home</string>
-    <string name="home_key_description">Dugme Home na daljinskom otvara ovaj početni ekran.</string>
+    <string name="home_key_description">Otvara Orbit kada pritisnete dugme Početni ekran i kada se pojavi sopstveni početni ekran televizora, i omogućava da telefoni koje uparite sa ovim televizorom budu njegov daljinski upravljač: pritiskaju dugmad, pomeraju kursor i kucaju. Za to vidi koje tastere pritiskate na daljinskom upravljaču, koja je aplikacija otvorena, kao i dugmad i polja za tekst na ekranu. Vraća svakoj aplikaciji jačinu zvuka koju ste poslednji put podesili u njoj, prekriva ekran kada se završi „Dečje vreme“, uspavljuje televizor kada vaš tajmer istekne, zatvara aplikacije kada pritisnete Obriši sve i pravi snimke ekrana za nedavne aplikacije, za sopstvene Orbit panele i, dok je na vašem telefonu otvorena Pomoć, za taj telefon.</string>
     <string name="launcher_settings">Podešavanja početnog ekrana</string>
     <string name="native_settings">Podešavanja proizvođača</string>
     <string name="columns_label">Aplikacija po redu</string>

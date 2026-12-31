@@ -73,7 +73,7 @@
     <string name="enable">Luba</string>
     <string name="input_key_service_description">Avab sisendivahetaja, kui vajutad puldi nuppu Sisend.</string>
     <string name="home_key_name">Avalehe nupp</string>
-    <string name="home_key_description">Paneb puldi avalehe nupu selle käivitaja avama.</string>
+    <string name="home_key_description">Avab Orbiti, kui vajutad avalehe nuppu ja kui ilmub teleri enda avaleht, ning laseb telefonidel, mille sa selle teleriga seod, olla selle pult: need vajutavad, osutavad ja tipivad. Selleks näeb teenus, milliseid puldi nuppe vajutatakse, milline rakendus on avatud ning millised nupud ja tekstiväljad on ekraanil. See taastab igas rakenduses helitugevuse, mille sa seal viimati määrasid, katab ekraani, kui Laste aeg läbi saab, paneb teleri magama, kui sinu unetaimer lõpeb, sulgeb rakendusi, kui vajutad Tühjenda kõik, ning teeb ekraanist pilte hiljutiste rakenduste jaoks, Orbiti enda paneelide jaoks ja, kui sinu telefonis on Abi avatud, selle telefoni jaoks.</string>
     <string name="card_prompt_title">Uus kaart rakendusest %1$s</string>
     <string name="card_prompt_body">%1$s saab avalehel kaarti näidata. Kui jätad selle peidetuks, jääb rakenduse tavaline paan muutmata.</string>
     <string name="card_prompt_names">Kaardi nimi on „%1$s”. Rakendus on „%2$s”.</string>

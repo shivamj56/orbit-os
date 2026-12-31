@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="inputs">Источники</string>
+    <string name="inputs">Входы</string>
     <string name="wifi">Wi-Fi</string>
     <string name="settings">Настройки</string>
-    <string name="choose_input">Источники</string>
+    <string name="choose_input">Входы</string>
     <string name="connected">Подключено</string>
     <string name="standby">Ожидание</string>
     <string name="not_connected">Нет устройства</string>
     <string name="live_tv">Телеканалы</string>
-    <string name="no_inputs">Источники не найдены</string>
-    <string name="more_inputs">Другие источники</string>
+    <string name="no_inputs">Входы не найдены</string>
+    <string name="more_inputs">Другие входы</string>
     <string name="good_morning">Доброе утро</string>
     <string name="good_afternoon">Добрый день</string>
     <string name="good_evening">Добрый вечер</string>
@@ -45,9 +45,9 @@
     <string name="vpn_off">VPN отключён</string>
     <string name="home_settings">Главный экран по умолчанию</string>
     <string name="home_settings_help">Выберите исходный главный экран, чтобы перестать использовать Orbit OS по умолчанию, или Orbit OS, чтобы вернуться. Исходный экран должен быть включён, а телевизор должен поддерживать выбор главного экрана. Если он отключён, сначала запустите скрипт восстановления.</string>
-    <string name="input_key_service_description">Открывает список источников при нажатии кнопки выбора источника на пульте.</string>
+    <string name="input_key_service_description">Открывает список входов при нажатии кнопки выбора входа на пульте.</string>
     <string name="home_key_name">Кнопка «Домой»</string>
-    <string name="home_key_description">Кнопка «Домой» на пульте открывает этот главный экран.</string>
+    <string name="home_key_description">Открывает Orbit, когда вы нажимаете «Главный экран» и когда появляется собственный главный экран телевизора, и позволяет телефонам, которые вы сопрягли с этим телевизором, быть его пультом: они нажимают кнопки, двигают указатель и вводят текст. Для этого сервис видит, какие кнопки вы нажимаете на пульте, какое приложение открыто, а также кнопки и текстовые поля на экране. Он возвращает каждому приложению громкость, которую вы установили в нём в последний раз, перекрывает экран, когда заканчивается «Детское время», переводит телевизор в режим сна, когда срабатывает ваш таймер, закрывает приложения, когда вы нажимаете «Очистить всё», и делает снимки экрана для списка недавних приложений, для собственных панелей Orbit, а пока на вашем телефоне открыта «Помощь» – и для этого телефона.</string>
     <string name="card_prompt_title">Новая карточка от %1$s</string>
     <string name="card_prompt_body">%1$s может показывать карточку на главном экране. Если оставить её скрытой, обычная плитка приложения не изменится.</string>
     <string name="card_prompt_names">Карточка: «%1$s». Приложение: «%2$s».</string>

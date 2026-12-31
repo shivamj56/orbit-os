@@ -73,7 +73,7 @@
     <string name="enable">Virkja</string>
     <string name="input_key_service_description">Opnar inntaksskiptinn þegar ýtt er á inntakshnapp fjarstýringarinnar.</string>
     <string name="home_key_name">Heim-hnappur</string>
-    <string name="home_key_description">Lætur Heim-hnapp fjarstýringarinnar opna þennan ræsi.</string>
+    <string name="home_key_description">Opnar Orbit þegar þú ýtir á Heim og þegar eigin upphafsskjár sjónvarpsins birtist, og leyfir símunum sem þú parar við þetta sjónvarp að vera fjarstýring þess: þeir ýta, benda og skrifa. Til þess sér þjónustan á hvaða hnappa fjarstýringarinnar er ýtt, hvaða forrit er opið og hvaða hnappar og textareitir eru á skjánum. Hún endurheimtir hljóðstyrkinn sem þú stilltir síðast í hverju forriti, hylur skjáinn þegar Barnatíma er lokið, setur sjónvarpið í svefn þegar svefntímamælirinn þinn rennur út, lokar forritum þegar þú ýtir á Hreinsa allt og tekur myndir af skjánum fyrir nýlegu forritin, fyrir eigin spjöld Orbit og, á meðan Hjálp er opin í símanum þínum, fyrir þann síma.</string>
     <string name="card_prompt_title">Nýtt spjald frá %1$s</string>
     <string name="card_prompt_body">%1$s getur sýnt spjald á upphafsskjánum þínum. Ef þú felur það helst venjuleg flís forritsins óbreytt.</string>
     <string name="card_prompt_names">Spjaldið heitir ‚%1$s‘. Forritið heitir ‚%2$s‘.</string>

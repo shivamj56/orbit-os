@@ -82,7 +82,8 @@ final class GalleryArt {
             + "  float a = mask.eval(p).a;\n"
             + "  float3 tint = mix(left, right, smoothstep(0.26, 0.74, p.x / room.x));\n"
             + "  float3 c = tint * a * room.y + (tint * 0.45 + 0.55) * a * a * a * room.y * 0.34;\n"
-            + "  return float4(c, 1.0);\n"
+            // Light, not paint: as solid as it is bright, so that a picture behind Home shows through it.
+            + "  return float4(c, clamp(max(c.r, max(c.g, c.b)), 0.0, 1.0));\n"
             + "}\n";
 
     /** A grey mask in a chosen colour, added on top: the blooms. */
@@ -484,6 +485,10 @@ final class GalleryArt {
         small.setLetterSpacing(0.004f);
         small.setTextAlign(Paint.Align.CENTER);
         small.setColor(0xD6FFFFFF);
+        // Smaller, in a language or on a day with long words, before it runs under the round buttons beside it (TOP_X).
+        float room = size * 14.2f, titleWide = big.measureText(title), lineWide = small.measureText(line);
+        if (titleWide > room) big.setTextSize(size * room / titleWide);
+        if (lineWide > room) small.setTextSize(small.getTextSize() * room / lineWide);
         float titleBase = size * 1.02f, lineBase = titleBase + size * 0.70f;
         int w = (int) Math.ceil(Math.max(big.measureText(title), small.measureText(line)) + size);
         int h = (int) Math.ceil(lineBase + size * 0.2f);

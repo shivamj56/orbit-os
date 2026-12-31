@@ -50,23 +50,24 @@ public class SearchActivity extends Activity {
     private static final String KATNISS = "com.google.android.katniss";
     private static final String GOOGLE_TTS = "com.google.android.tts";
 
+    private static final String RESULTS = Words.mark("Results in {app}");
     /**
      * Apps in the order they are offered, what the card says, and the address that does it; all tried on this TV. JioHotstar
      * opens its search page but leaves the box empty. Netflix, Sony LIV and Zee5 have no way in, so they only open.
      */
     private static final String[][] TARGETS = {
-            {"com.google.android.youtube.tv", "Results in YouTube", "https://www.youtube.com/results?search_query="},
-            {"com.amazon.amazonvideo.livingroom", "Results in Prime Video", "https://app.primevideo.com/search?phrase="},
-            {"in.startv.hotstar", "Open its search", "https://www.hotstar.com/in/explore?search_query="},
-            {"com.netflix.ninja", "Open app", ""},
-            {"com.sonyliv", "Open app", ""},
-            {"com.graymatrix.did", "Open app", ""},
+            {"com.google.android.youtube.tv", RESULTS, "https://www.youtube.com/results?search_query="},
+            {"com.amazon.amazonvideo.livingroom", RESULTS, "https://app.primevideo.com/search?phrase="},
+            {"in.startv.hotstar", Words.mark("Open its search"), "https://www.hotstar.com/in/explore?search_query="},
+            {"com.netflix.ninja", Words.mark("Open"), ""},
+            {"com.sonyliv", Words.mark("Open"), ""},
+            {"com.graymatrix.did", Words.mark("Open"), ""},
     };
 
     /** The address of an app's results for the words, for the apps above that show results from one; else null. */
     static String resultsLink(String pkg, String words) {
         for (String[] target : TARGETS) {
-            if (target[0].equals(pkg) && target[1].startsWith("Results in")) return target[2] + Uri.encode(words);
+            if (target[0].equals(pkg) && target[1].equals(RESULTS)) return target[2] + Uri.encode(words);
         }
         return null;
     }
@@ -319,7 +320,7 @@ public class SearchActivity extends Activity {
         for (String[] target : TARGETS) {
             App app = app(target[0]);
             if (app == null || shown.contains(app.pkg)) continue;
-            row.addView(card(app, target[1], target[2].isEmpty() ? null : target[2] + Uri.encode(words)));
+            row.addView(card(app, Words.t(target[1], "app", app.name), target[2].isEmpty() ? null : target[2] + Uri.encode(words)));
         }
         if (inResults && row.getChildCount() > 0) row.getChildAt(0).requestFocus();
     }
@@ -364,6 +365,7 @@ public class SearchActivity extends Activity {
         line.setTextSize(0, 14.5f * u);
         line.setTextColor(0xFF9CA3AF);
         line.setSingleLine(true);
+        line.setEllipsize(TextUtils.TruncateAt.END);
         line.setText(what);
         card.addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 

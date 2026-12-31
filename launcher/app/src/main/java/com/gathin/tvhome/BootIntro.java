@@ -31,6 +31,9 @@ import java.util.function.Consumer;
  * film ends on the line Home opens from. Any key skips it. Keyed on the boot count like Open on start and noted before it
  * plays, so that a crash in here cannot bring it back on every Home.
  *
+ * <p>The stock animation of a Google TV ends on Google's logo, and so the film begins on it. A listing in Google Play may not
+ * show another company's logo as its own: the stores' build (src/play) has the film from the S on, out of black.
+ *
  * <p>A TextureView and not a SurfaceView: on this TV the video layer has its own picture processing, which shows black as
  * grey, while a TextureView goes through the same path as the rest of Home. It also lets the picture dissolve into Home.
  */
@@ -39,9 +42,11 @@ final class BootIntro implements TextureView.SurfaceTextureListener, ViewTreeObs
     private static final String BOOT_KEY = "intro_boot";
     /** Long after a restart, the first Home of that boot is not the TV starting: the film would only be in the way. */
     private static final long LATEST_AFTER_BOOT_MS = 3L * 60L * 1000L;
-    /** Where the picture starts handing over to Home. The sound rings on under Home to the end of the file. */
-    private static final int LEAVE_AT_MS = 5640;
-    /** The same for the short one on waking (res/raw/wake_sting): the film's last moments, so the line is left at 1.52 s. */
+    /**
+     * Where the picture starts handing over to Home is R.integer.boot_intro_leave_ms, for the film: the app stores' build has
+     * a shorter one. The sound rings on under Home to the end of the file. This is the same for the short one on waking
+     * (res/raw/wake_sting): the film's last moments, so the line is left at 1.52 s.
+     */
     private static final int WAKE_LEAVE_AT_MS = 1520;
     private static final long LEAVE_FADE_MS = 260L, SKIP_FADE_MS = 240L, WATCH_MS = 20L;
     /** The stock animation waits for Home's first draw, and that waits for the film, but not for ever. */
@@ -107,7 +112,7 @@ final class BootIntro implements TextureView.SurfaceTextureListener, ViewTreeObs
     }
 
     private BootIntro(Activity activity, Consumer<Boolean> onLeaving) {
-        this(activity, onLeaving, R.raw.boot_intro, LEAVE_AT_MS);
+        this(activity, onLeaving, R.raw.boot_intro, activity.getResources().getInteger(R.integer.boot_intro_leave_ms));
     }
 
     private BootIntro(Activity activity, Consumer<Boolean> onLeaving, int film, int leaveAtMs) {

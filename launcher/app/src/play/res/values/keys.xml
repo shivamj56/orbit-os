@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app stores' Orbit Home takes only the buttons that its guide names (SetupActivity): Home, Settings and the volume. The
+     others below belong to one maker's remote, and to TVs whose own apps for them are switched off. -->
+<resources>
+    <string-array name="app_keys" translatable="false" />
+    <bool name="panel_on_menu_key">false</bool>
+    <!-- Not in a store: nobody has settled whether an app may show these sources, and a store would rate the app by what any
+         song's words may say. What is left is the picture of what is playing, from the address its app gives (docs/play-tv.md, "Data
+         safety"). -->
+    <bool name="song_words">false</bool>
+    <bool name="cricket_score">false</bool>
+</resources>

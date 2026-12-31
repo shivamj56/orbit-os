@@ -73,7 +73,7 @@
     <string name="enable">啟用</string>
     <string name="input_key_service_description">按下遙控器的輸入源按鈕時，開啟輸入源切換器。</string>
     <string name="home_key_name">主畫面按鈕</string>
-    <string name="home_key_description">讓遙控器的主畫面按鈕開啟這個啟動器。</string>
+    <string name="home_key_description">在你按主畫面鍵時，以及電視內建的主畫面出現時，開啟 Orbit，並讓你與這部電視配對的手機用作電視的遙控器：可以按按鈕、移動指標和輸入文字。為此，它會查看你在遙控器上按了哪些按鍵、哪個應用程式處於開啟狀態，以及螢幕上的按鈕和文字方塊。它會讓每個應用程式恢復你上次在其中設定的音量，在「兒童時間」結束時遮蓋螢幕，在你的睡眠定時器結束時讓電視休眠，在你按「全部清除」時關閉應用程式，並擷取螢幕畫面，供「最近使用的應用程式」和 Orbit 自己的面板使用；當你的手機上開啟「協助」時，亦供該手機使用。</string>
     <string name="card_prompt_title">來自 %1$s 的新卡片</string>
     <string name="card_prompt_body">%1$s 可以在你的主畫面顯示卡片。保持隱藏的話，應用程式原本的圖塊會維持不變。</string>
     <string name="card_prompt_names">卡片名稱為「%1$s」，應用程式為「%2$s」。</string>

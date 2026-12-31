@@ -73,7 +73,7 @@
     <string name="enable">I-enable</string>
     <string name="input_key_service_description">Binubuksan ang input switcher kapag pinindot ang Input button ng remote.</string>
     <string name="home_key_name">Home button</string>
-    <string name="home_key_description">Ginagawang buksan ng Home button ng remote ang launcher na ito.</string>
+    <string name="home_key_description">Binubuksan ang Orbit kapag pinindot mo ang Home at kapag lumabas ang sariling home screen ng TV, at hinahayaang maging remote ng TV na ito ang mga teleponong ipinares mo rito: pumipindot, gumagamit ng pointer, at nagta-type ang mga ito. Para magawa iyon, nakikita nito kung aling mga button ang pinipindot mo sa remote, kung aling app ang nakabukas, at ang mga button at text box sa screen. Ibinabalik nito sa bawat app ang volume na huli mong itinakda rito, tinatakpan ang screen kapag tapos na ang Oras ng mga bata, pinapatulog ang TV kapag natapos ang timer mo sa pagtulog, isinasara ang mga app kapag pinindot mo ang I-clear lahat, at kumukuha ito ng mga larawan ng screen para sa mga kamakailang app, para sa sariling mga panel ng Orbit at, habang nakabukas ang Tulong sa telepono mo, para sa teleponong iyon.</string>
     <string name="card_prompt_title">Bagong card mula sa %1$s</string>
     <string name="card_prompt_body">Maaaring magpakita ang %1$s ng card sa home screen mo. Kapag itinago ito, mananatili ang karaniwang tile ng app.</string>
     <string name="card_prompt_names">Ang pangalan ng card ay ‘%1$s’. Ang app ay ‘%2$s’.</string>

@@ -4,9 +4,11 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -17,43 +19,40 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
-import java.util.Locale;
+import java.util.List;
 import java.util.Map;
 
 /**
- * India's match in the TV Island, an over at a time, from CricketData.org (the free plan: an account and its key, 100 reads
- * a day). Without a key nothing runs at all. With one it looks once an hour while the screen is on, and every four minutes
- * while India is playing, which keeps a whole day of cricket inside the free reads. While a match is on, the remote's TV+
- * button opens it in JioHotstar instead of starting Movie Night.
+ * The family's teams in the TV Island: a wicket, fifty more, the other side's turn, the win. The teams are chosen on the
+ * phone (phone/SPEC.md, "Cricket score"); until then nothing is asked of anybody. The scores are ESPNcricinfo's open feed,
+ * read by the TV itself: every two minutes while a chosen team plays and the screen is on (the feed asks for no more),
+ * else twice an hour. While a match is on, the remote's TV+ button opens it in JioHotstar instead of starting Movie Night.
  */
 final class CricketScore {
 
-    private static final long IDLE_MS = 60L * 60L * 1000L, LIVE_MS = 4L * 60L * 1000L;
+    private static final String FEED = "https://static.cricinfo.com/rss/livescores.xml";
+    static final String SOURCE = "ESPNcricinfo";
+    private static final long IDLE_MS = 30L * 60_000L, LIVE_MS = 2L * 60_000L, FRESH_MS = 60_000L;
     private static final String HOTSTAR = "in.startv.hotstar";
-    private static final Map<String, String> SHORT = new HashMap<>();
-
-    static {
-        String[][] teams = {{"India", "IND"}, {"Australia", "AUS"}, {"England", "ENG"}, {"Pakistan", "PAK"},
-                {"South Africa", "SA"}, {"New Zealand", "NZ"}, {"Sri Lanka", "SL"}, {"Bangladesh", "BAN"},
-                {"West Indies", "WI"}, {"Afghanistan", "AFG"}, {"Ireland", "IRE"}, {"Zimbabwe", "ZIM"},
-                {"Netherlands", "NED"}, {"Nepal", "NEP"}, {"Scotland", "SCO"}, {"United Arab Emirates", "UAE"}};
-        for (String[] t : teams) SHORT.put(t[0].toLowerCase(Locale.ROOT), t[1]);
-    }
 
     private static CricketScore running;
 
     private final Context context;
-    private final String key;
+    private final SharedPreferences store;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable look = this::look;
-    private boolean screenOn = true, live, busy;
-    private String lastShown = "";
-    /** The line under it: the other side and where the match stands (for the Control Center). */
-    private String lastDetail = "";
-    private int lastWickets = -1;
+    private List<String> teams;
+    private boolean screenOn = true, busy;
+    /** The feed as it was read last, and when (elapsedRealtime). */
+    private List<CricketFeed.Match> seen = Collections.emptyList();
+    private long seenAt;
+    /** The chosen teams' matches as they were told last. */
+    private final Map<String, CricketFeed.Match> told = new HashMap<>();
     private final BroadcastReceiver screen = new BroadcastReceiver() {
         @Override
         public void onReceive(Context c, Intent intent) {
@@ -63,21 +62,19 @@ final class CricketScore {
         }
     };
 
-    private CricketScore(Context context, String key) {
+    private CricketScore(Context context) {
         this.context = context;
-        this.key = key;
+        store = context.getSharedPreferences("cricket", Context.MODE_PRIVATE);
+        teams = read(store.getString("teams", ""));
     }
 
-    /** Starts it if a key is set (the theme's or config.xml's cricket_api_key); otherwise nothing. */
     static void start(Context service) {
-        // A theme's config.json first: the key is the owner's, and that file stays on the TV and out of git.
-        String key = Config.themeString(service, "cricket_api_key", service.getString(R.string.cricket_api_key)).trim();
-        if (key.isEmpty() || running != null) return;
-        running = new CricketScore(service, key);
+        if (running != null) return;
+        running = new CricketScore(service);
         IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_ON);
         f.addAction(Intent.ACTION_SCREEN_OFF);
         service.registerReceiver(running.screen, f, Context.RECEIVER_EXPORTED);
-        running.main.postDelayed(running.look, 30_000L);
+        if (!running.teams.isEmpty()) running.main.postDelayed(running.look, 30_000L);
     }
 
     static void stop(Context service) {
@@ -92,17 +89,31 @@ final class CricketScore {
         }
     }
 
-    /** India is playing right now. */
-    static boolean live() {
-        CricketScore s = running;
-        return s != null && s.live;
+    private static List<String> read(String kept) {
+        return kept.isEmpty() ? Collections.emptyList() : Arrays.asList(kept.split("\n"));
     }
 
-    /** The match as the Island last told it, for the Control Center: {score, where it stands}; null when India is not on. */
+    /** A chosen team is playing right now. */
+    static boolean live() {
+        CricketScore s = running;
+        return s != null && s.playing() != null;
+    }
+
+    /** The chosen team's match that is on: begun, and not surely over. */
+    private CricketFeed.Match playing() {
+        for (CricketFeed.Match m : seen) if (m.started() && m.winner() == null && m.has(teams)) return m;
+        return null;
+    }
+
+    /** The match for the Control Center: {score, the other side's}; null when no chosen team plays. */
     static String[] scoreNow() {
         CricketScore s = running;
-        if (s == null || !s.live || s.lastShown == null || s.lastShown.isEmpty()) return null;
-        return new String[]{s.lastShown, s.lastDetail == null ? "" : s.lastDetail};
+        CricketFeed.Match m = s == null ? null : s.playing();
+        return m == null ? null : new String[] {m.batting().score(), other(m)};
+    }
+
+    private static String other(CricketFeed.Match m) {
+        return m.bowling().innings.isEmpty() ? CricketFeed.shortName(m.bowling().name) : m.bowling().score();
     }
 
     /** The match, in JioHotstar's sport page if it opens, else the app. */
@@ -126,83 +137,121 @@ final class CricketScore {
     }
 
     private void look() {
-        if (!screenOn || busy) return;
+        main.removeCallbacks(look);
+        if (!screenOn || busy || teams.isEmpty()) return;
         busy = true;
         new Thread(() -> {
-            JSONObject match = null;
+            List<CricketFeed.Match> now = null;
             try {
-                match = indiaLive(get("https://api.cricapi.com/v1/currentMatches?offset=0&apikey=" + URLEncoder.encode(key, "UTF-8")));
-            } catch (IOException | JSONException | RuntimeException offline) {
-                // Try again at the usual time.
+                now = CricketFeed.read(get(FEED));
+            } catch (IOException | RuntimeException offline) {
+                // Again at the usual time.
             }
-            final JSONObject m = match;
+            final List<CricketFeed.Match> got = now;
             main.post(() -> {
                 busy = false;
-                boolean was = live;
-                live = m != null && !m.optBoolean("matchEnded");
-                if (m != null) say(m, was);
-                main.removeCallbacks(look);
-                main.postDelayed(look, live ? LIVE_MS : IDLE_MS);
+                if (got != null) heard(got);
+                lookLater();
             });
         }, "cricket").start();
     }
 
-    private static JSONObject indiaLive(String body) throws JSONException {
-        JSONArray data = new JSONObject(body).optJSONArray("data");
-        if (data == null) return null;
-        JSONObject ended = null;
-        for (int i = 0; i < data.length(); i++) {
-            JSONObject m = data.getJSONObject(i);
-            JSONArray teams = m.optJSONArray("teams");
-            boolean india = false;
-            for (int k = 0; teams != null && k < teams.length(); k++) india |= teams.optString(k).startsWith("India");
-            if (!india || !m.optBoolean("matchStarted")) continue;
-            if (!m.optBoolean("matchEnded")) return m;
-            if (ended == null) ended = m;
-        }
-        return ended;
+    /** The next look at the feed comes at its usual time; none without a team. */
+    private void lookLater() {
+        main.removeCallbacks(look);
+        if (!teams.isEmpty()) main.postDelayed(look, playing() != null ? LIVE_MS : IDLE_MS);
     }
 
-    /** One line for the over, one for the other side and where the match stands; shown only when it has changed. */
-    private void say(JSONObject m, boolean wasLive) {
-        JSONArray score = m.optJSONArray("score");
-        String status = m.optString("status", "");
-        boolean ended = m.optBoolean("matchEnded");
-        if (ended && !wasLive) return;   // an old result is not news
-        String now = "", other = "";
-        int wickets = -1;
-        if (score != null && score.length() > 0) {
-            JSONObject last = score.optJSONObject(score.length() - 1);
-            now = line(last);
-            wickets = last == null ? -1 : last.optInt("w", -1);
-            if (score.length() > 1) other = line(score.optJSONObject(score.length() - 2));
+    private void heard(List<CricketFeed.Match> now) {
+        seen = now;
+        seenAt = SystemClock.elapsedRealtime();
+        tell();
+    }
+
+    /** What is new for the chosen teams in the feed as it was read last. */
+    private void tell() {
+        Map<String, CricketFeed.Match> next = new HashMap<>();
+        for (CricketFeed.Match m : seen) {
+            if (!m.has(teams)) continue;
+            next.put(m.id, m);
+            CricketFeed.Match before = told.get(m.id);
+            // A match that was over when it was first seen is not news.
+            if (before == null && m.winner() != null) continue;
+            say(m, CricketFeed.since(before, m));
         }
-        String title = ended ? status : now;
-        if (title.isEmpty() || title.equals(lastShown)) return;
-        // A wicket: more of them than last time in the same innings (a new innings starts again from none).
-        boolean wicket = !ended && lastWickets >= 0 && wickets > lastWickets;
-        lastWickets = wickets;
-        lastShown = title;
-        lastDetail = ended ? m.optString("name", "") : status;
-        String detail = ended ? m.optString("name", "") : (other.isEmpty() ? "" : other + "   ·   ") + status
-                + (live ? "   ·   TV+ to watch" : "");
-        int accent = ended ? 0xFF4BE3A0 : wicket ? 0xFFFF5A6A : 0xFF4F8BFF;
+        told.clear();
+        told.putAll(next);
+    }
+
+    private void say(CricketFeed.Match m, CricketFeed.News news) {
         TvIsland island = HomeKeyService.island();
-        if (island != null) {
-            island.show(new TvIsland.Event("cricket", wicket ? "WICKET · " + title : title, detail, accent, TvIsland.ICON_BAT,
-                    null, null, 5000L));
+        if (news == CricketFeed.News.NONE || island == null) return;
+        String title = m.batting().score(), detail = other(m);
+        int accent = 0xFF4F8BFF;
+        if (news == CricketFeed.News.WICKET) {
+            title = Words.t("WICKET") + "   ·   " + title;
+            accent = 0xFFFF5A6A;
+        } else if (news == CricketFeed.News.WON) {
+            detail = title + "   ·   " + detail;
+            title = Words.t("{team} won", "team", m.winner().name);
+            accent = 0xFF4BE3A0;
         }
+        island.show(new TvIsland.Event("cricket", title, detail + "   ·   " + SOURCE, accent, TvIsland.ICON_BAT, null, null, 5000L));
     }
 
-    /** "India Inning 1", r 154, w 3, o 17.2 → "IND 154/3 (17.2)". */
-    private static String line(JSONObject s) {
-        if (s == null) return "";
-        String inning = s.optString("inning", "");
-        String team = inning.replaceAll("(?i)\\s+inning.*$", "").trim();
-        String code = SHORT.get(team.toLowerCase(Locale.ROOT).replace(" women", ""));
-        if (code == null) code = team.length() > 12 ? team.substring(0, 12) : team;
-        if (team.toLowerCase(Locale.ROOT).endsWith(" women")) code += "-W";
-        return code + " " + s.optInt("r") + "/" + s.optInt("w") + " (" + s.optString("o") + ")";
+    // ---- the phone (PhoneDesk) ----
+
+    /** Teams chosen on the phone; none: the TV asks nobody for scores any more. Main thread. */
+    static void choose(List<String> teams) {
+        CricketScore s = running;
+        if (s == null) return;
+        s.teams = teams;
+        s.store.edit().putString("teams", String.join("\n", teams)).apply();
+        s.told.clear();
+        // Scores older than a minute are no news: answer(), which comes next, reads them anew.
+        if (SystemClock.elapsedRealtime() - s.seenAt <= FRESH_MS) s.tell();
+        s.lookLater();
+    }
+
+    /**
+     * The teams and every match in the feed, those of the chosen teams first. Asked by a person who is choosing, so the feed
+     * is read now when it is older than a minute. Not on the main thread.
+     */
+    static JSONObject answer() throws JSONException {
+        CricketScore s = running;
+        if (s == null) return new JSONObject().put("teams", new JSONArray()).put("matches", new JSONArray()).put("source", SOURCE);
+        List<CricketFeed.Match> all = s.seen;
+        if (all.isEmpty() || SystemClock.elapsedRealtime() - s.seenAt > FRESH_MS) {
+            try {
+                final List<CricketFeed.Match> now = CricketFeed.read(get(FEED));
+                all = now;
+                s.main.post(() -> {
+                    s.heard(now);
+                    s.lookLater();
+                });
+            } catch (IOException | RuntimeException offline) {
+                // What was read before, or none.
+            }
+        }
+        List<String> chosen = s.teams;
+        List<CricketFeed.Match> order = new ArrayList<>(all);
+        Collections.sort(order, (a, b) -> Integer.compare(rank(a, chosen), rank(b, chosen)));
+        JSONArray matches = new JSONArray();
+        for (CricketFeed.Match m : order) {
+            CricketFeed.Side won = m.winner();
+            matches.put(new JSONObject().put("sides", new JSONArray().put(side(m.first)).put(side(m.second)))
+                    .put("live", m.started() && won == null).put("won", won == null ? JSONObject.NULL : won.name).put("mine", m.has(chosen)));
+        }
+        return new JSONObject().put("teams", new JSONArray(chosen)).put("matches", matches).put("source", SOURCE);
+    }
+
+    private static int rank(CricketFeed.Match m, List<String> chosen) {
+        return (m.has(chosen) ? 0 : 3) + (m.started() && m.winner() == null ? 0 : m.started() ? 1 : 2);
+    }
+
+    private static JSONObject side(CricketFeed.Side side) throws JSONException {
+        String score = side.score(), name = CricketFeed.shortName(side.name);
+        return new JSONObject().put("name", side.name).put("score", score.substring(Math.min(score.length(), name.length())).trim()).put("batting", side.batting);
     }
 
     private static String get(String address) throws IOException {

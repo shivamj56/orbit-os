@@ -30,6 +30,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.DisplayMetrics;
@@ -80,8 +81,9 @@ import java.util.concurrent.TimeoutException;
  *
  * <p>A phone pairs once. The TV shows a six-digit code for three minutes ({@link #beginPairing}), the page sends it back
  * and gets a random 128-bit token, which it keeps and sends with every request after that. Five wrong codes end the
- * code. Only a SHA-256 of each token is kept here, in the "portal" preferences, and the eight newest count, so an old
- * phone drops off by itself in time. Codes and tokens never go to the log.
+ * code, and codes that pair nobody come up less and less often ({@link Codes}). Only a SHA-256 of each token is kept here,
+ * in the "portal" preferences, and the eight newest count, so an old phone drops off by itself in time. Codes and tokens
+ * never go to the log.
  *
  * <p>The Orbit app (phone/ in this repository, phone/SPEC.md) uses the same door with the same pairing, plus the remote's
  * arrows and OK, the pointer it moves in Cursor mode, and pointer moves as datagrams on {@link #POINTER_PORT}, so that a
@@ -95,6 +97,9 @@ final class PhonePortal {
 
         /** The pairing code is no longer needed (paired, or 3 minutes passed). Main thread. */
         void hidePairingCode();
+
+        /** A phone typed the right code. Main thread. */
+        void paired();
 
         /**
          * A remote key from the phone that the TV's own windows take before any app: the recent apps row while it is
@@ -112,6 +117,53 @@ final class PhonePortal {
         Object[] screen();
     }
 
+    /**
+     * Whether one more pairing code may come up, and how many guesses it has left. A phone that asks for the first time gets
+     * its code at once, and so does one that was slow with it. Whoever lets one after the other go by waits longer each time:
+     * else anything on the Wi-Fi could keep a code on the screen for ever, or guess for ever. Wrong guesses count on from one
+     * code to the next, whoever asked for it. After a pairing, or an hour, all of it is forgotten. {@code now} is a clock that
+     * only goes forward; no Android here, and no lock: PhonePortal has one.
+     */
+    static final class Codes {
+        static final int TRIES = 5;
+        private static final long MINUTE = 60_000L, HOUR = 60 * MINUTE;
+        /** After so many codes in a row that paired nobody, the next comes this many minutes after the last one did. */
+        private static final int[] WAIT = {0, 0, 1, 5, 15};
+
+        /** By the phone that asked: how many codes came up for it, and when the last one did. */
+        private final Map<String, long[]> had = new HashMap<>();
+        private int misses;
+        private long missedAt;
+
+        /** A phone asks. True when a new code comes up for it now; it counts from here on. */
+        boolean next(String phone, long now) {
+            had.values().removeIf(one -> now - one[1] >= HOUR);
+            if (now - missedAt >= HOUR) misses = 0;
+            long[] one = had.get(phone);
+            if (one != null && now - one[1] < gap(one[0])) return false;
+            // Five wrong guesses weigh as much as a code that paired nobody, and for every phone.
+            if (now - missedAt < gap(misses / TRIES)) return false;
+            had.put(phone, new long[] {one == null ? 1 : one[0] + 1, now});
+            return true;
+        }
+
+        /** A wrong guess. How many the code that is up has left; 0: it goes. */
+        int missed(long now) {
+            if (now - missedAt >= HOUR) misses = 0;
+            missedAt = now;
+            return (TRIES - ++misses % TRIES) % TRIES;
+        }
+
+        void paired() {
+            had.clear();
+            misses = 0;
+        }
+
+        private static long gap(long codes) {
+            return WAIT[(int) Math.min(codes, WAIT.length - 1)] * MINUTE;
+        }
+    }
+
     static final int PORT = 8090;
     static final int POINTER_PORT = 8091;
     private static final String SERVICE_TYPE = "_orbit._tcp";
@@ -120,10 +172,9 @@ final class PhonePortal {
     /** A phone that was quiet this long may start its numbering again (the app was closed and opened). */
     private static final long SEQ_FORGET_MS = 3_000L;
 
-    /** When an unpaired phone last asked for a code (askCode). Under {@code lock}. */
+    /** When a code last came up, or came up again, for a phone that asked (askCode). Under {@code lock}. */
     private long lastAsk;
     private static final long PAIRING_MS = 3 * 60_000L, ASK_GAP_MS = 20_000L;
-    private static final int PAIRING_TRIES = 5;
     private static final int TOKENS_KEPT = 8;
     private static final String PREFS = "portal", KEY_TOKENS = "tokens";
     /** Orbit Home under its own id, and under the id its builds had before 11 Nov: never in the phone's list of apps. */
@@ -141,8 +192,9 @@ final class PhonePortal {
             + "style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; "
             + "frame-ancestors 'none'\r\n";
 
-    private final AccessibilityService service;
+    private final HomeKeyService service;
     private final Host host;
+    private final PhoneDesk desk;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final SecureRandom random = new SecureRandom();
     private final PortalHttp http = new PortalHttp(PORT, this::answer);
@@ -152,7 +204,7 @@ final class PhonePortal {
     private final Object lock = new Object();
     private String code;
     private long codeUntil;
-    private int wrongCodes;
+    private final Codes codes = new Codes();
     /** SHA-256 of each paired phone's token, oldest first. */
     private final List<byte[]> tokenHashes = new ArrayList<>();
     private boolean tokensRead;
@@ -178,13 +230,14 @@ final class PhonePortal {
     private boolean pointerOpen;
     private NsdManager.RegistrationListener advert;
     /** Only on the datagram thread: the token checked last and when, and the newest number taken from it. */
-    private String trustedToken;
+    private volatile String trustedToken;
     private long trustedAt, lastSeqAt;
     private long lastSeq;
 
-    PhonePortal(AccessibilityService service, Host host) {
+    PhonePortal(HomeKeyService service, Host host) {
         this.service = service;
         this.host = host;
+        desk = new PhoneDesk(service, this::onMain);
     }
 
     /** Opens the door; it binds on a thread of its own, so this returns at once. */
@@ -239,16 +292,22 @@ final class PhonePortal {
         synchronized (lock) {
             code = fresh;
             codeUntil = SystemClock.elapsedRealtime() + PAIRING_MS;
-            wrongCodes = 0;
         }
+        showCode(fresh, true);
+    }
+
+    /** {@code fresh}: its three minutes begin now. The one that is up already keeps the time it has left. */
+    private void showCode(String shown, boolean fresh) {
         String address = url();
         onMainSoon(() -> {
             synchronized (lock) {
-                if (!fresh.equals(code)) return;
+                if (!shown.equals(code)) return;
             }
-            main.removeCallbacks(pairingOver);
-            main.postDelayed(pairingOver, PAIRING_MS);
-            host.showPairingCode(fresh, address);
+            if (fresh) {
+                main.removeCallbacks(pairingOver);
+                main.postDelayed(pairingOver, PAIRING_MS);
+            }
+            host.showPairingCode(shown, address);
         });
     }
 
@@ -286,7 +345,9 @@ final class PhonePortal {
             case "/api/pair":
                 return get ? notAllowed() : pair(request);
             case "/api/askcode":
-                return get ? notAllowed() : askCode();
+                return get ? notAllowed() : askCode(request.from);
+            case "/api/unpair":
+                return get ? notAllowed() : unpair(request.header("x-portal-token"));
             case "/api/state":
             case "/api/apps":
             case "/api/icon":
@@ -307,7 +368,9 @@ final class PhonePortal {
                 if (get) return notAllowed();
                 break;
             default:
-                return fail(404, "There is nothing here.");
+                if (!PhoneDesk.knows(path)) return fail(404, "There is nothing here.");
+                if (get) return notAllowed();
+                break;
         }
         String token = request.header("x-portal-token");
         // An <img> cannot send a header, so the apps grid passes the token in the address instead.
@@ -330,6 +393,7 @@ final class PhonePortal {
             }
             JSONObject body = body(request);
             if (body == null) return fail(400, "The request was not a JSON object.");
+            if (PhoneDesk.knows(path)) return desk.answer(path, body);
             switch (path) {
                 case "/api/media":
                     return media(body);
@@ -367,27 +431,34 @@ final class PhonePortal {
     // ---- pairing ----
 
     /**
-     * A phone that is not paired asks the TV to show a code, so nobody has to find a button on the TV for it. At most
-     * every 20 seconds, so that nothing on the Wi-Fi can keep the screen busy with codes; it still cannot pair without
-     * seeing the TV.
+     * A phone that is not paired asks the TV to show a code, so nobody has to find a button on the TV for it. The code that is
+     * up stays the one for its three minutes, and is shown again at most every 20 seconds. A new one comes up only while
+     * somebody can see it, and not one after the other for ever ({@link Codes}); it still cannot pair without seeing the TV.
      */
-    private PortalHttp.Response askCode() {
+    private PortalHttp.Response askCode(String phone) {
+        PowerManager power = service.getSystemService(PowerManager.class);
+        if (power != null && !power.isInteractive()) return fail(409, "The TV is asleep");
         long now = SystemClock.elapsedRealtime();
+        String up;
         synchronized (lock) {
-            if (lastAsk != 0L && now - lastAsk < ASK_GAP_MS) return ok();
+            up = now <= codeUntil ? code : null;
+            if (up != null && now - lastAsk < ASK_GAP_MS) return ok();
+            if (up == null && !codes.next(phone, now)) return fail(429, "Too many wrong tries. Wait a minute and try again.");
             lastAsk = now;
         }
-        beginPairing();
+        if (up == null) beginPairing();
+        else showCode(up, false);
         return ok();
     }
 
     private PortalHttp.Response pair(PortalHttp.Request request) {
         JSONObject body = body(request);
         String given = body != null ? body.optString("code", "").trim() : "";
-        boolean right, over = false;
-        int left;
+        boolean right;
+        int left = 0;
         synchronized (lock) {
-            if (code == null || SystemClock.elapsedRealtime() > codeUntil) {
+            long now = SystemClock.elapsedRealtime();
+            if (code == null || now > codeUntil) {
                 return fail(409, "There is no pairing code on the TV now. Ask the TV for one.");
             }
             right = given.length() == code.length() && MessageDigest.isEqual(
@@ -395,21 +466,21 @@ final class PhonePortal {
             if (right) {
                 // Taken here, under the lock: two phones sending the same code at once cannot both pair with it.
                 code = null;
+                codes.paired();
             } else {
-                wrongCodes++;
-                over = wrongCodes >= PAIRING_TRIES;
-                if (over) code = null;
+                left = codes.missed(now);
+                if (left == 0) code = null;
             }
-            left = PAIRING_TRIES - wrongCodes;
         }
         if (!right) {
-            if (over) {
+            if (left == 0) {
                 hideCode();
                 return fail(429, "Too many wrong codes. Ask the TV for a new one.");
             }
             return fail(403, "That is not the code on the TV. " + (left == 1 ? "One try left." : left + " tries left."));
         }
         hideCode();
+        main.post(host::paired);
         byte[] raw = new byte[16];
         random.nextBytes(raw);
         String token = hex(raw);
@@ -453,6 +524,34 @@ final class PhonePortal {
         return known;
     }
 
+    /** A phone gives its pairing back: its token counts no more, and nobody else's is touched. Fine too when it was gone already. */
+    private PortalHttp.Response unpair(String token) {
+        if (isPaired(token)) {
+            byte[] hash = hashOf(token.toLowerCase(Locale.ROOT));
+            synchronized (lock) {
+                tokenHashes.removeIf(kept -> MessageDigest.isEqual(kept, hash));
+                saveTokens();
+            }
+        }
+        return ok();
+    }
+
+    /**
+     * Somebody at the TV takes every phone off it (the Control Center, under Orbit): a lost phone, a guest's, one that sends
+     * what nobody wants to see. Each needs a new code from the TV to come back.
+     */
+    void forgetPhones() {
+        adoptSetupToken(); // one that Orbit Setup left and nobody took yet goes with the others
+        synchronized (lock) {
+            readTokens();
+            tokenHashes.clear();
+            saveTokens();
+        }
+        trustedToken = null; // the pointer's door believes a token for some seconds without asking again
+        endPairing();
+        host.help(false);
+    }
+
     private void remember(String token) {
         byte[] hash = hashOf(token);
         if (hash == null) return;
@@ -460,18 +559,23 @@ final class PhonePortal {
             readTokens();
             tokenHashes.add(hash);
             while (tokenHashes.size() > TOKENS_KEPT) tokenHashes.remove(0);
-            // Storage that could not be read cannot be written either: the phone stays paired until the next restart.
-            if (!tokensRead) return;
-            StringBuilder saved = new StringBuilder();
-            for (byte[] kept : tokenHashes) {
-                if (saved.length() > 0) saved.append(',');
-                saved.append(hex(kept));
-            }
-            try {
-                prefs().edit().putString(KEY_TOKENS, saved.toString()).apply();
-            } catch (RuntimeException locked) {
-                // As above.
-            }
+            saveTokens();
+        }
+    }
+
+    /** Under the lock. */
+    private void saveTokens() {
+        // Storage that could not be read cannot be written either: the phone stays paired until the next restart.
+        if (!tokensRead) return;
+        StringBuilder saved = new StringBuilder();
+        for (byte[] kept : tokenHashes) {
+            if (saved.length() > 0) saved.append(',');
+            saved.append(hex(kept));
+        }
+        try {
+            prefs().edit().putString(KEY_TOKENS, saved.toString()).apply();
+        } catch (RuntimeException locked) {
+            // As above.
         }
     }
 
@@ -495,6 +599,11 @@ final class PhonePortal {
         tokenHashes.addAll(kept);
         while (tokenHashes.size() > TOKENS_KEPT) tokenHashes.remove(0);
         tokensRead = true;
+    }
+
+    /** A phone is paired with this TV already. */
+    static boolean anyPaired(Context ctx) {
+        return !ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_TOKENS, "").isEmpty();
     }
 
     private SharedPreferences prefs() {
@@ -556,6 +665,7 @@ final class PhonePortal {
         out.put("volume", audio.getStreamVolume(AudioManager.STREAM_MUSIC));
         out.put("max", audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
         out.put("muted", audio.isStreamMute(AudioManager.STREAM_MUSIC));
+        desk.describe(out);
         return ok(out);
     }
 
@@ -643,12 +753,7 @@ final class PhonePortal {
     }
 
     private String deviceName() {
-        try {
-            String name = Settings.Global.getString(service.getContentResolver(), Settings.Global.DEVICE_NAME);
-            return name != null && name.trim().length() > 0 ? name.trim() : null;
-        } catch (RuntimeException unreadable) {
-            return null;
-        }
+        return TvName.or(service, null);
     }
 
     // ---- playing and volume ----
@@ -818,7 +923,11 @@ final class PhonePortal {
                 case "/api/launch": return launch(body);
                 case "/api/pointer": return cloudPointer(body);
                 case "/api/help": return help(body);
-                default: return fail(404, "There is nothing here.");
+                case "/api/wallpaper":
+                    // A picture goes from the phone to the TV itself, over their own Wi-Fi: never through a server.
+                    return fail(403, "A picture goes over the home Wi-Fi.");
+                default:
+                    return PhoneDesk.knows(path) ? desk.answer(path, body) : fail(404, "There is nothing here.");
             }
         } catch (JSONException broken) {
             return fail(500, "Something went wrong on the TV.");
@@ -1111,7 +1220,7 @@ final class PhonePortal {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             if (startNow(results)) return opened(YOUTUBE_TV.equals(front) ? "YouTube" : "Prime Video");
         }
-        return fail(409, refused ? "The text box on the TV did not take the text." : "no text box on the TV");
+        return fail(409, refused ? "The text box on the TV did not take the text." : "No text box is open on the TV.");
     }
 
     private PortalHttp.Response open(JSONObject body) {
@@ -1388,7 +1497,8 @@ final class PhonePortal {
         try {
             Object value = new JSONTokener(new String(request.body, StandardCharsets.UTF_8)).nextValue();
             return value instanceof JSONObject ? (JSONObject) value : null;
-        } catch (JSONException malformed) {
+        } catch (JSONException | StackOverflowError malformed) {
+            // Android reads what is inside of something by calling itself: brackets thousands deep are no request of a phone.
             return null;
         }
     }

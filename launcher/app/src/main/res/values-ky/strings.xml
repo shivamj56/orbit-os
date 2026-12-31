@@ -2,7 +2,7 @@
 <resources>
     <string name="inputs">Кириштер</string>
     <string name="wifi">Wi-Fi</string>
-    <string name="settings">Жөндөөлөр</string>
+    <string name="settings">Параметрлер</string>
     <string name="choose_input">Кириштер</string>
     <string name="connected">Туташкан</string>
     <string name="standby">Күтүү режими</string>
@@ -63,7 +63,7 @@
     <string name="advanced_effects_warning">Көтөрүлгөн плитка, сүрөтчөнү чоңойтуу жана жумшак түс өтүүлөрүн кошот. Эс тутумду көбүрөөк колдонушу мүмкүн; чыныгы айырма сыналгыңызга жараша болот.</string>
     <string name="follow_theme">Теманы ээрчүү (сыналгыдагы тандоолорду баштапкы абалга келтирүү)</string>
     <string name="follow_theme_hint">Учурдагы теманы же камтылган калыпты жана кыймыл жөндөөлөрүн колдонот. Теманы жөнөтүү же баштапкы абалга келтирүү сыналгыдагы тандоолоруңузду да тазалайт.</string>
-    <string name="tv_settings">Сыналгынын система жөндөөлөрү</string>
+    <string name="tv_settings">Сыналгынын тутум параметрлери</string>
     <string name="quick_picture">Экран</string>
     <string name="quick_network">Тармак</string>
     <string name="quick_apps">Колдонмолор</string>
@@ -72,14 +72,14 @@
     <string name="off">Өчүк</string>
     <string name="enable">Иштетүү</string>
     <string name="input_key_service_description">Пульттун Кирүү баскычы басылганда кирүү которгучту ачат.</string>
-    <string name="home_key_name">Башкы бет баскычы</string>
-    <string name="home_key_description">Пульттун Башкы бет баскычы бул лаунчерди ачат.</string>
+    <string name="home_key_name">Башкы экран баскычы</string>
+    <string name="home_key_description">Башкы экран баскычын басканыңызда жана сыналгынын өз башкы экраны чыкканда Orbit\'ти ачат жана бул сыналгы менен жупташтырган телефондоруңузга анын пульту болууга мүмкүнчүлүк берет: алар баскычтарды басат, көрсөткүчтү жылдырат жана текст терет. Ал үчүн пультта кайсы баскычтарды басканыңызды, кайсы колдонмо ачык экенин, экрандагы баскычтарды жана текст кутуларын көрөт. Ар бир колдонмодо акыркы жолу койгон үн деңгээлиңизди калыбына келтирет, Балдардын убактысы бүткөндө экранды жаап коёт, таймериңиз бүткөндө сыналгыны уктатат, «Баарын тазалоо» баскычын басканыңызда колдонмолорду жабат жана акыркы колдонмолордун тизмеси үчүн, Orbit\'тин өз панелдери үчүн, ал эми телефонуңузда «Жардам» ачык турганда ошол телефон үчүн да экранды сүрөткө тартат.</string>
     <string name="card_prompt_title">%1$s\'тен жаңы карта</string>
     <string name="card_prompt_body">%1$s башкы экранда карта көрсөтө алат. Аны жашырып койсоңуз, колдонмонун кадимки плиткасы өзгөрүүсүз калат.</string>
     <string name="card_prompt_names">Картанын аты \'%1$s\'. Колдонмо \'%2$s\'.</string>
     <string name="card_prompt_resigned">%1$s башка кол тамга ачкычы менен жаңыртылды, андыктан мурунку жообуңуз колдонулбай калды. Анын картасы боюнча кайра чечим кабыл алыңыз.</string>
     <string name="card_prompt_relabelled">Сиз чечим кабыл алгандан бери %1$s картасынын атын өзгөрттү. Ал боюнча кайра чечим кабыл алыңыз.</string>
-    <string name="card_prompt_hint">Муну кийин өзгөртсөңүз болот: Жөндөөлөрдө OK баскычын кармап туруп, Модуль карталарын тандаңыз.</string>
+    <string name="card_prompt_hint">Муну кийин өзгөртсөңүз болот: Параметрлерде OK баскычын кармап туруп, Модуль карталарын тандаңыз.</string>
     <string name="card_prompt_identity">%1$s, ачкыч %2$s</string>
     <string name="card_keep_hidden">Жашырып коюу</string>
     <string name="card_show">Картаны көрсөтүү</string>

@@ -86,7 +86,7 @@
     <string name="enable">Ativar</string>
     <string name="input_key_service_description">Abre o seletor de entradas quando o botão Entrada do comando é premido.</string>
     <string name="home_key_name">Botão Início</string>
-    <string name="home_key_description">Faz o botão Início do comando abrir este launcher.</string>
+    <string name="home_key_description">Abre o Orbit quando prime Início e quando aparece o ecrã principal original da TV, e permite que os telemóveis que emparelhar com esta TV sejam o comando dela: premem, apontam e escrevem. Para isso, vê que botões do comando prime, que app está aberta e os botões e caixas de texto no ecrã. Repõe em cada app o último volume definido por si, cobre o ecrã quando o “Tempo das crianças” acaba, coloca a TV em repouso quando o seu temporizador termina, fecha as apps quando prime “Limpar tudo” e faz capturas de ecrã para as apps recentes, para os painéis do próprio Orbit e, enquanto a Ajuda estiver aberta no seu telemóvel, para esse telemóvel.</string>
     <string name="card_prompt_title">Novo cartão de %1$s</string>
     <string name="card_prompt_body">%1$s pode mostrar um cartão no seu ecrã principal. Se o mantiver oculto, o mosaico normal da app fica como está.</string>
     <string name="card_prompt_names">O cartão chama-se “%1$s”. A app é “%2$s”.</string>

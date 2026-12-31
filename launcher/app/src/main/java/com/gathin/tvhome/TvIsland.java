@@ -11,7 +11,9 @@ import android.graphics.PixelFormat;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
+import android.graphics.text.LineBreaker;
 import android.os.SystemClock;
+import android.text.StaticLayout;
 import android.text.TextPaint;
 import android.text.TextUtils;
 import android.view.Choreographer;
@@ -32,7 +34,7 @@ import java.util.ArrayDeque;
 final class TvIsland extends View {
 
     static final int ICON_NONE = 0, ICON_HEADPHONES = 1, ICON_OFFLINE = 2, ICON_ONLINE = 3, ICON_HDMI = 4, ICON_PHONE = 5,
-            ICON_FILM = 6, ICON_BAT = 7;
+            ICON_FILM = 6, ICON_BAT = 7, ICON_MESSAGE = 8;
 
     static final class Event {
         final String title, detail;
@@ -42,12 +44,24 @@ final class TvIsland extends View {
         final long holdMs;
         /** Events with the same key replace each other instead of queueing (the battery after the connection, say). */
         final String key;
+        /** Somebody's own words, large and on up to four lines, under the title as who says them; null for the rest. */
+        final String body;
 
+        /** Orbit's own words, in the launcher's language whoever put them together. */
         Event(String key, String title, String detail, int accent, int glyph, Bitmap icon, boolean[][] qr, long holdMs) {
+            this(key, Words.tm(title), detail == null ? "" : Words.tm(detail), null, accent, glyph, icon, qr, holdMs);
+        }
+
+        /** A message from the family's phone. Its words are theirs: never translated. */
+        static Event message(String key, String from, String text) {
+            return new Event(key, Words.tm(from), "", text, 0xFF74D1FF, ICON_MESSAGE, null, null, PhoneDesk.readingMs(text));
+        }
+
+        private Event(String key, String title, String detail, String body, int accent, int glyph, Bitmap icon, boolean[][] qr, long holdMs) {
             this.key = key;
-            // Orbit's words in the launcher's language, whoever put them together.
-            this.title = Words.tm(title);
-            this.detail = detail == null ? "" : Words.tm(detail);
+            this.title = title;
+            this.detail = detail;
+            this.body = body;
             this.accent = accent;
             this.glyph = glyph;
             this.icon = icon;
@@ -78,6 +92,9 @@ final class TvIsland extends View {
     private final Paint bitmapPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG), qrPaint = new Paint();
     private final TextPaint titlePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
     private final TextPaint detailPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
+    private final TextPaint bodyPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
+    /** The message on screen, broken into its lines. */
+    private StaticLayout bodyLines;
     private final RectF pill = new RectF(), spot = new RectF();
     private final Path glyph = new Path();
     private final float u;
@@ -101,6 +118,9 @@ final class TvIsland extends View {
             if (phase == 3 && t - phaseAt >= MORPH_MS) setPhase(2, t);
             if (phase == 2 && t >= leaveAt) setPhase(4, t);
             if (phase == 4 && t - phaseAt >= LEAVE_MS) {
+                // This frame is the last of the old one: marked as over first, or the next in the queue would wait for a
+                // frame that nobody asks for, and the Island would stand still from then on.
+                running = false;
                 next();
                 return;
             }
@@ -132,6 +152,11 @@ final class TvIsland extends View {
         detailPaint.setTypeface(light);
         detailPaint.setTextSize(15.5f * u);
         detailPaint.setColor(0xFF9AA3B2);
+        bodyPaint.setTypeface(medium);
+        bodyPaint.setTextSize(27f * u);
+        bodyPaint.setColor(0xFFFFFFFF);
+        // Its lower lines reach past the dark of the edge, over whatever plays.
+        bodyPaint.setShadowLayer(7f * u, 0f, 1.5f * u, 0xD0000000);
         qrPaint.setColor(Color.BLACK);
         setVisibility(GONE);
     }
@@ -162,17 +187,23 @@ final class TvIsland extends View {
         history.clear();
     }
 
-    /** Codes and the panel's own answers are not news; the rest is kept, the same line once, twelve at most. */
+    /** Codes and the panel's own answers: somebody waits for them, so Quiet lets them through, and they are no news to keep. */
+    static boolean waitedFor(String key) {
+        return key != null && (key.startsWith("cc-") || key.equals("pair") || key.equals("orbit-link"));
+    }
+
+    /** What nobody waited for is news, and kept: the same line once, twelve at most. */
     private static synchronized void remember(Event e) {
-        if (e.key != null && (e.key.startsWith("cc-") || e.key.equals("pair") || e.key.equals("orbit-link"))) return;
-        history.removeIf(n -> n.title.equals(e.title));
-        history.add(0, new Note(e.title, e.detail, System.currentTimeMillis()));
+        if (waitedFor(e.key)) return;
+        // Two messages from one person are two; the same news twice is one.
+        if (e.body == null) history.removeIf(n -> n.title.equals(e.title));
+        history.add(0, new Note(e.title, e.body != null ? e.body : e.detail, System.currentTimeMillis()));
         while (history.size() > 12) history.remove(history.size() - 1);
     }
 
     void show(Event e) {
         remember(e);
-        if (quiet && (e.key == null || !e.key.startsWith("cc-"))) return;
+        if (quiet && !waitedFor(e.key)) return;
         if (current != null && e.key != null && e.key.equals(current.key)) {
             fromW = width;
             fromH = height;
@@ -228,6 +259,18 @@ final class TvIsland extends View {
     }
 
     private void measure(Event e) {
+        bodyLines = null;
+        if (e.body != null) {
+            // Clear of Home's buttons on the right, and lines of about one length: no lone word on the last one.
+            int room = Math.round(700f * u);
+            bodyLines = StaticLayout.Builder.obtain(e.body, 0, e.body.length(), bodyPaint, room)
+                    .setLineSpacing(0f, 1.08f).setBreakStrategy(LineBreaker.BREAK_STRATEGY_BALANCED).setMaxLines(4).setEllipsize(TextUtils.TruncateAt.END).setEllipsizedWidth(room).build();
+            float widest = titlePaint.measureText(e.title);
+            for (int i = 0; i < bodyLines.getLineCount(); i++) widest = Math.max(widest, bodyLines.getLineWidth(i));
+            width = Math.min(1180f * u, 16f * u + 44f * u + 16f * u + widest + 30f * u);
+            height = Math.max(74f * u, 34f * u + bodyLines.getHeight() + 12f * u);
+            return;
+        }
         float text = Math.max(titlePaint.measureText(e.title), detailPaint.measureText(e.detail));
         width = Math.min(1180f * u, 16f * u + 44f * u + 16f * u + text + (e.qr != null ? 172f * u : 30f * u));
         height = (e.qr != null ? 150f : 74f) * u;
@@ -346,6 +389,18 @@ final class TvIsland extends View {
         float room = left + w - textX - (e.qr != null ? 150f * u : 26f * u);
         titlePaint.setAlpha(a);
         detailPaint.setAlpha(Math.round(a * 0.92f));
+        if (bodyLines != null) {
+            // Who says it, small and in the event's colour; what they say, large under it.
+            detailPaint.setColor(withAlpha(e.accent, a));
+            c.drawText(TextUtils.ellipsize(e.title, detailPaint, Math.max(0f, room), TextUtils.TruncateAt.END).toString(), textX, y + 22f * u, detailPaint);
+            detailPaint.setColor(0xFF9AA3B2);
+            bodyPaint.setAlpha(a);
+            c.save();
+            c.translate(textX, y + 32f * u);
+            bodyLines.draw(c);
+            c.restore();
+            return;
+        }
         float base = iconCy + (e.detail.isEmpty() ? 7f * u : -3f * u);
         c.drawText(TextUtils.ellipsize(e.title, titlePaint, Math.max(0f, room), TextUtils.TruncateAt.END).toString(), textX, base, titlePaint);
         if (!e.detail.isEmpty()) {
@@ -413,6 +468,14 @@ final class TvIsland extends View {
                 glyph.lineTo(x + s, y - s * 0.3f);
                 glyph.moveTo(x - s, y + s * 0.3f);
                 glyph.lineTo(x + s, y + s * 0.3f);
+                break;
+            case ICON_MESSAGE:
+                glyph.addRoundRect(x - s, y - s * 0.8f, x + s, y + s * 0.5f, s * 0.36f, s * 0.36f, Path.Direction.CW);
+                glyph.moveTo(x - s * 0.35f, y + s * 0.5f);
+                glyph.lineTo(x - s * 0.55f, y + s * 0.98f);
+                glyph.lineTo(x + s * 0.1f, y + s * 0.5f);
+                glyph.moveTo(x - s * 0.45f, y - s * 0.15f);
+                glyph.lineTo(x + s * 0.45f, y - s * 0.15f);
                 break;
             case ICON_BAT:
                 glyph.addCircle(x, y, s * 0.95f, Path.Direction.CW);

@@ -2,6 +2,11 @@ plugins {
     id 'com.android.application'
 }
 
+// The key of the files for the app stores: the phone app's own (phone/app/android/key.properties, never in git).
+def storeKeyFile = rootProject.file('../phone/app/android/key.properties')
+def storeKey = new Properties()
+if (storeKeyFile.exists()) storeKeyFile.withInputStream { storeKey.load(it) }
+
 android {
     namespace 'com.gathin.tvhome'
     compileSdk 34
@@ -15,8 +20,19 @@ android {
         applicationId providers.gradleProperty('launcherApplicationId').getOrElse('dev.shiv.orbit.home')
         minSdk 26
         targetSdk 34
-        versionCode 14
-        versionName '3.5'
+        versionCode 17
+        versionName '3.7.1'
+    }
+
+    signingConfigs {
+        if (storeKeyFile.exists()) {
+            appStore {
+                storeFile new File(storeKeyFile.parentFile, "app/${storeKey.storeFile}")
+                storePassword storeKey.storePassword
+                keyAlias storeKey.keyAlias
+                keyPassword storeKey.keyPassword
+            }
+        }
     }
 
     buildTypes {
@@ -25,8 +41,27 @@ android {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            // Sideloaded over ADB, never published: sign with the debug key so it installs over a debug build.
+            // Put on a TV over ADB, never published: sign with the debug key so it installs over a debug build.
             signingConfig signingConfigs.debug
+        }
+        // The same app for Google Play (docs/play-tv.md): ./gradlew :app:bundlePlay. Play takes no debug key, so this one
+        // has a key of its own, and neither build can go over the other on a TV (setup/tv/orbit-setup.sh, from_store).
+        // src/play/AndroidManifest.xml leaves out what only a TV set up over ADB uses.
+        play {
+            initWith release
+            matchingFallbacks = ['release']
+            if (storeKeyFile.exists()) {
+                signingConfig signingConfigs.appStore
+            } else {
+                logger.info('orbit: phone/app/android/key.properties is missing, so the play build has the debug key')
+            }
+        }
+    }
+
+    // Google Play would give a TV only its own language's texts; Orbit Home can be set to another one (LauncherLocale).
+    bundle {
+        language {
+            enableSplit = false
         }
     }
 

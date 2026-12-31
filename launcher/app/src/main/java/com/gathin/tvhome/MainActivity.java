@@ -490,9 +490,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             finish();
             return;
         }
+        // From the TV's app store, opened for the first time: the guide comes first (SelfSetup), and Home after it.
+        if (savedInstanceState == null && selfSetup(getIntent(), trial)) {
+            leftForTrial = true;
+            finish();
+            return;
+        }
         // First of all: the film's decoder takes longer to come up than the whole of Home.
-        if (getResources().getBoolean(R.bool.gallery_home) && getResources().getBoolean(R.bool.boot_intro)
-                && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        if (Look.gallery(this) && getResources().getBoolean(R.bool.boot_intro) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             bootIntro = BootIntro.ifDue(this, this::onIntroLeaving);
         }
         setContentView(R.layout.activity_main);
@@ -510,6 +515,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (cfg.restoreKeyServices) ServiceRepair.restore(this);
         settingsRevision = settingsRevision();
         applyViewInputsHandler(cfg.handleViewInputs);
+        new Thread(() -> AppLaunchActivity.answerWhenAlone(getApplicationContext()), "app-links").start();
         settingsKeycodes = cfg.settingsKeycodes;
         settingsKeyPanel = cfg.settingsKeyPanel;
         COLUMNS = cfg.columns;
@@ -972,7 +978,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             if (!onTile) hideGlass();
         });
 
-        if (getResources().getBoolean(R.bool.gallery_home) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setUpGallery();
+        builtAsGallery = galleryNow();
+        if (builtAsGallery && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setUpGallery();
 
         packageFilter.addAction(Intent.ACTION_PACKAGE_ADDED);
         packageFilter.addAction(Intent.ACTION_PACKAGE_REMOVED);
@@ -1010,6 +1017,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         // A trial from the phone: how long is left, over everything else at Home's foot.
         if (trial == TrialMode.State.ON) trialPill = new TrialMode.Pill(this, root, this::trialOver);
+    }
+
+    /** True when the guide on the TV came up for this start of Home. Orbit Setup's own start says that the TV needs none. */
+    private boolean selfSetup(Intent intent, TrialMode.State trial) {
+        if (intent != null && intent.getBooleanExtra(TrialMode.EXTRA_SET_UP, false)) SelfSetup.setUpByPhone(this);
+        if (!SelfSetup.offer(this, intent, trial)) return false;
+        startActivity(new Intent(this, SetupActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        return true;
     }
 
     /**
@@ -1081,9 +1096,16 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 final Context app = getApplicationContext();
                 new Thread(() -> RecentVideos.open(app, item, options), "open-video").start();
             }
+
+            @Override
+            public boolean onGalleryBack() {
+                return backLeaves();
+            }
         });
         gallery.setGreetingName(greetingName);
-        root.addView(gallery, 0, new FrameLayout.LayoutParams(
+        // Over the picture, when there is one (WallpaperPlayer puts it lowest): the gallery itself paints no background.
+        int above = wallpaperPlayer.shown() ? 1 : 0;
+        root.addView(gallery, above, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         float design = getResources().getDisplayMetrics().widthPixels / 1280f;
         FrameLayout.LayoutParams under = new FrameLayout.LayoutParams(
@@ -1091,7 +1113,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL);
         under.topMargin = Math.round(642f * design);
         ScrollCue cue = new ScrollCue(this);
-        root.addView(cue, 1, under);
+        root.addView(cue, above + 1, under);
         gallery.setCue(cue);
         if (bootIntro != null) bootIntro.show(gallery);
         if (getResources().getBoolean(R.bool.wake_intro)) {
@@ -1211,6 +1233,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         if (handleTrial(intent)) return;
+        if (selfSetup(intent, trialPill != null ? TrialMode.State.ON : TrialMode.State.NONE)) return;
         if (openLauncherSettingsIfAsked(intent)) return;
         if (openLibraryIfAsked(intent)) return;
         if (openInputsIfAsked(intent)) return;
@@ -1251,6 +1274,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     protected void onResume() {
         super.onResume();
         resumed = true;
+        alive = new java.lang.ref.WeakReference<>(this);
         // A festival that started or ended while Home was in the background: rebuild with or without it.
         if (festive != festival.active(LocalDate.now())) {
             recreate();
@@ -1259,7 +1283,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         // Something changed in Launcher settings: rebuild with it, however the settings were left. Only Back
         // delivered their RESULT_OK; Home (the remote's button) clears them off this task and the result comes
         // back cancelled, so a new wallpaper or layout waited for the next process start.
-        if (Config.settingsChanged(settingsRevision, settingsRevision())) {
+        // Or a screen reader was switched on or off (Look.layout).
+        if (Config.settingsChanged(settingsRevision, settingsRevision()) || builtAsGallery != galleryNow()) {
             recreate();
             return;
         }
@@ -1318,6 +1343,22 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 handler.postDelayed(this::playPetalShower, 450);
             }
         }
+    }
+
+    /** The Home that is there now, for a choice made on the phone while it is in front. */
+    private static java.lang.ref.WeakReference<MainActivity> alive = new java.lang.ref.WeakReference<>(null);
+
+    /** This Home was built as the gallery; false for the ordinary one. */
+    private boolean builtAsGallery;
+
+    private boolean galleryNow() {
+        return Look.gallery(this) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU;
+    }
+
+    /** The phone changed Home's look (Look): rebuilt now when Home is in front, else when it comes back. Main thread. */
+    static void lookChanged() {
+        MainActivity home = alive.get();
+        if (home != null && home.resumed && !home.isFinishing()) home.recreate();
     }
 
     /** Launcher settings' change count (Config.SETTINGS_REVISION_KEY); onResume rebuilds Home when it moved. */
@@ -1469,6 +1510,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     private void restartIdleClock() {
+        // Gone before Home was built (a trial that is over, or the guide instead of Home): Android still says it is left.
+        if (root == null) return;
         root.removeCallbacks(showIdleClock);
         if (resumed && idleClockMs > 0) root.postDelayed(showIdleClock, idleClockMs);
     }
@@ -1959,6 +2002,18 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     public void onBackPressed() {
         // Home screen: Back goes nowhere, unless back_opens_clock is on.
         if (backOpensClock) startActivity(new Intent(this, ClockActivity.class));
+        else backLeaves();
+    }
+
+    /**
+     * Back on Home, at rest: true when it gives the TV back. Where Orbit was only opened like an app (nothing set the TV up, or
+     * its owner chose the TV's own home screen again), and never where Orbit is the home screen.
+     */
+    boolean backLeaves() {
+        if (backOpensClock || trialPill != null || TrialMode.isHome(this)) return false;
+        if (HomeKeyService.isUp() && !SelfSetup.leavesHome(this) && !SelfSetup.needsYes(this)) return false;
+        finish();
+        return true;
     }
 
     // ---- glass highlight -------------------------------------------------------------------------

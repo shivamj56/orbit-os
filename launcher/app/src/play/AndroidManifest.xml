@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Orbit Home as an app store gets it (docs/play-tv.md): without what only a TV set up over the debugging connection
+     uses. Nobody grants these on a TV from the store, and a store asks about each of them. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- The Wi-Fi network's name in the pill, and the weather where no city is set: both need `pm grant`. -->
+    <uses-feature android:name="android.hardware.location.gps" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" tools:node="remove" />
+    <!-- Continue watching, headphones' names, and the way back onto the list of accessibility services after a force stop:
+         `pm grant` too. The last one would even let an app switch its own service on. -->
+    <uses-permission android:name="android.permission.READ_TV_LISTINGS" tools:node="remove" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" tools:node="remove" />
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:node="remove" />
+    <!-- YaOS has no Google Play. -->
+    <uses-permission android:name="yandex.tv.permission.ACCESS_TV_SOURCE" tools:node="remove" />
+
+    <application>
+        <!-- One accessibility service, the helper that the guide explains and asks for. -->
+        <service android:name=".InputKeyService" tools:node="remove" />
+    </application>
+</manifest>

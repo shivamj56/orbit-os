@@ -55,7 +55,7 @@
     <string name="off">Fra</string>
     <string name="enable">Aktivér</string>
     <string name="home_key_name">Hjem-knap</string>
-    <string name="home_key_description">Får fjernbetjeningens Hjem-knap til at åbne denne launcher.</string>
+    <string name="home_key_description">Åbner Orbit, når du trykker på Hjem, og når tv\'ets egen startskærm dukker op, og lader de telefoner, du parrer med dette tv, være dets fjernbetjening: De trykker, peger og skriver. For at kunne det ser tjenesten, hvilke af fjernbetjeningens knapper der trykkes på, hvilken app der er åben, og hvilke knapper og tekstfelter der er på skærmen. Den sætter lydstyrken i hver app tilbage til det, du sidst valgte der, dækker skærmen, når Børnetid er slut, sætter tv\'et i dvale, når din sovetimer udløber, lukker apps, når du trykker på Ryd alle, og tager billeder af skærmen til de seneste apps, til Orbits egne paneler og, mens Hjælp er åben på din telefon, til den telefon.</string>
     <string name="module_cards">Modulkort</string>
     <string name="no_module_cards">Ingen modulkort installeret</string>
     <string name="card_keep_hidden">Skjul</string>

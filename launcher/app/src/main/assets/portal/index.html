@@ -686,15 +686,24 @@ svg { display: block; }
   }
 
   // The TV shows its code when a phone asks; the page asks as it opens, and again on the button.
+  // The answer is why none comes up, or nothing.
   async function askCode() {
     try {
-      await fetch('/api/askcode', { method: 'POST', cache: 'no-store', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: '{}' });
-    } catch (_) {}
+      const r = await fetch('/api/askcode', { method: 'POST', cache: 'no-store', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      const j = r.ok ? null : await r.json().catch(() => null);
+      return (j && j.error) || '';
+    } catch (_) {
+      return "Can't reach the TV. Is this phone on the home Wi-Fi?";
+    }
   }
-  $('askcode').addEventListener('click', () => { askCode(); pairStatus('Look at the TV'); });
+  $('askcode').addEventListener('click', async () => {
+    pairStatus('Look at the TV');
+    const no = await askCode();
+    if (no) pairStatus(no, true);
+  });
 
   function showPairing(message) {
-    askCode();
+    askCode().then((no) => { if (no && !token) pairStatus(no, true); });
     stopPolling();
     $('remote').hidden = true;
     $('pairing').hidden = false;

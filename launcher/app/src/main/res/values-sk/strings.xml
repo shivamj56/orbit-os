@@ -73,7 +73,7 @@
     <string name="enable">Zapnúť</string>
     <string name="input_key_service_description">Otvorí prepínač vstupov po stlačení tlačidla Vstup na ovládači.</string>
     <string name="home_key_name">Tlačidlo Domov</string>
-    <string name="home_key_description">Zabezpečí, aby tlačidlo Domov na ovládači otvorilo tento spúšťač.</string>
+    <string name="home_key_description">Otvára Orbit, keď stlačíte Domov a keď sa zobrazí pôvodná domovská obrazovka televízora, a umožňuje, aby telefóny, ktoré spárujete s týmto televízorom, boli jeho ovládačom: stláčajú tlačidlá, posúvajú kurzor a píšu. Na tento účel vidí, ktoré tlačidlá stláčate na ovládači, ktorá aplikácia je otvorená, a tiež tlačidlá a textové polia na obrazovke. Vracia každej aplikácii hlasitosť, ktorú ste v nej naposledy nastavili, zakrýva obrazovku, keď sa skončí Čas pre deti, uspáva televízor, keď dobehne váš časovač vypnutia, zatvára aplikácie, keď stlačíte Vymazať všetko, a robí snímky obrazovky pre nedávne aplikácie, pre vlastné panely Orbit a, kým je vo vašom telefóne otvorená Pomoc, pre tento telefón.</string>
     <string name="card_prompt_title">Nová karta z aplikácie %1$s</string>
     <string name="card_prompt_body">Aplikácia %1$s môže zobraziť kartu na vašej domovskej obrazovke. Ak ju ponecháte skrytú, bežná dlaždica aplikácie zostane, ako je.</string>
     <string name="card_prompt_names">Karta sa volá „%1$s“. Aplikácia sa volá „%2$s“.</string>

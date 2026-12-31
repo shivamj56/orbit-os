@@ -73,7 +73,7 @@
     <string name="enable">Washa</string>
     <string name="input_key_service_description">Hufungua kibadilisha chanzo kitufe cha Chanzo cha kidhibiti cha mbali kinapobonyezwa.</string>
     <string name="home_key_name">Kitufe cha Skrini ya kwanza</string>
-    <string name="home_key_description">Hufanya kitufe cha Skrini ya kwanza cha kidhibiti cha mbali kifungue kizinduzi hiki.</string>
+    <string name="home_key_description">Hufungua Orbit unapobonyeza kitufe cha Skrini ya kwanza, na pia skrini ya kwanza ya TV yenyewe inapotokea, na huruhusu simu unazooanisha na TV hii ziwe rimoti yake: zinabonyeza, zinaelekeza na zinaandika. Kwa ajili hiyo huona vitufe unavyobonyeza kwenye rimoti, programu iliyofunguliwa, na vitufe na visanduku vya maandishi kwenye skrini. Hurejesha sauti ya kila programu kwenye kiwango ulichoweka mara ya mwisho kwenye programu hiyo, hufunika skrini Muda wa watoto unapokwisha, huweka TV katika hali tuli kipima muda chako kinapokwisha, hufunga programu unapobonyeza “Futa zote”, na hupiga picha za skrini kwa ajili ya programu za hivi karibuni, kwa ajili ya paneli za Orbit yenyewe na, wakati Msaada umefunguliwa kwenye simu yako, kwa ajili ya simu hiyo.</string>
     <string name="card_prompt_title">Kadi mpya kutoka %1$s</string>
     <string name="card_prompt_body">%1$s inaweza kuonyesha kadi kwenye skrini yako ya kwanza. Kuificha huacha kigae cha kawaida cha programu kama kilivyo.</string>
     <string name="card_prompt_names">Kadi inaitwa ‘%1$s’. Programu ni ‘%2$s’.</string>

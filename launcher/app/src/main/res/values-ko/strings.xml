@@ -72,7 +72,7 @@
     <string name="enable">활성화</string>
     <string name="input_key_service_description">리모컨의 입력 버튼을 누르면 입력 전환 화면을 엽니다.</string>
     <string name="home_key_name">홈 버튼</string>
-    <string name="home_key_description">리모컨의 홈 버튼을 누르면 이 런처를 엽니다.</string>
+    <string name="home_key_description">홈 버튼을 누를 때와 TV의 기존 홈 화면이 나타날 때 Orbit을 열고, 이 TV와 페어링한 휴대전화를 TV 리모컨으로 쓸 수 있게 해요. 휴대전화로 버튼을 누르고, 포인터를 움직이고, 글자를 입력할 수 있어요. 그러기 위해 리모컨에서 어떤 버튼을 누르는지, 어떤 앱이 열려 있는지, 화면에 어떤 버튼과 텍스트 상자가 있는지 확인해요. 각 앱의 볼륨을 그 앱에서 마지막으로 설정한 값으로 되돌리고, 키즈 타임이 끝나면 화면을 가리고, 절전 타이머가 끝나면 TV를 절전 모드로 전환하고, \'모두 지우기\'를 누르면 앱을 닫아요. 최근 앱과 Orbit 자체 패널에 쓰기 위해 화면을 캡처하고, 휴대전화에 원격 지원이 열려 있는 동안에는 그 휴대전화를 위해서도 화면을 캡처해요.</string>
     <string name="card_prompt_title">%1$s의 새 카드</string>
     <string name="card_prompt_body">%1$s에서 홈 화면에 카드를 표시할 수 있습니다. 숨긴 상태로 두면 앱의 일반 타일은 그대로 유지됩니다.</string>
     <string name="card_prompt_names">카드 이름: \'%1$s\'. 앱 이름: \'%2$s\'.</string>

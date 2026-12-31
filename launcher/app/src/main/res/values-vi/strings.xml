@@ -48,7 +48,7 @@
     <string name="enable">Bật</string>
     <string name="input_key_service_description">Mở bảng chọn nguồn vào khi bấm nút Input trên remote.</string>
     <string name="home_key_name">Nút Home</string>
-    <string name="home_key_description">Cho nút Home trên remote mở launcher này.</string>
+    <string name="home_key_description">Mở Orbit khi bạn nhấn nút Màn hình chính và khi màn hình chính gốc của TV hiện lên, đồng thời cho phép các điện thoại mà bạn ghép nối với TV này làm điều khiển của TV: chúng nhấn nút, di chuyển con trỏ và nhập chữ. Để làm việc đó, trình hỗ trợ thấy các nút bạn nhấn trên điều khiển, ứng dụng nào đang mở, cùng các nút và ô nhập chữ trên màn hình. Trình hỗ trợ khôi phục mức âm lượng bạn đặt gần nhất trong từng ứng dụng, che màn hình khi hết Giờ xem của bé, chuyển TV sang chế độ ngủ khi hết giờ bạn hẹn, đóng ứng dụng khi bạn nhấn Xóa tất cả, và chụp ảnh màn hình cho mục ứng dụng gần đây, cho các bảng điều khiển của chính Orbit và, khi Trợ giúp đang mở trên điện thoại của bạn, cho điện thoại đó.</string>
     <string name="card_prompt_title">Thẻ mới từ %1$s</string>
     <string name="card_prompt_body">%1$s có thể hiện một thẻ trên màn hình chính. Nếu vẫn ẩn, ô ứng dụng của nó giữ nguyên như cũ.</string>
     <string name="card_prompt_names">Thẻ tên là \'%1$s\'. Ứng dụng là \'%2$s\'.</string>

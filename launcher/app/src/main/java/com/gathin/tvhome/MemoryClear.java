@@ -3,6 +3,8 @@ package com.gathin.tvhome;
 import android.accessibilityservice.AccessibilityService;
 import android.app.ActivityManager;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.res.Resources;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
@@ -11,8 +13,11 @@ import android.provider.Settings;
 import android.view.accessibility.AccessibilityNodeInfo;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * Clear all, from the recent apps: the apps left running behind are closed and their memory comes back, as on a phone.
@@ -30,10 +35,14 @@ final class MemoryClear {
     }
 
     private static final long LOOK_MS = 120L, PAGE_MS = 3000L, DIALOG_MS = 2000L;
-    private static final String[] FORCE_STOP = {"force stop"};
-    private static final String[] OK = {"ok", "force stop"};
+    /** What the Settings of a TV (com.android.tv.settings) and of plain Android call their Force stop and its OK. */
+    private static final String[] SETTINGS = {"com.android.tv.settings", "com.android.settings"};
+    private static final String[] FORCE_STOP = {"device_apps_app_management_force_stop", "force_stop"};
+    private static final String[] OK = {"settings_ok", "settings_confirm", "dlg_ok", "okay"};
 
     private final AccessibilityService service;
+    /** The buttons as they read on this TV, in the language it is set to. */
+    private Set<String> forceStop = Collections.emptySet(), ok = Collections.emptySet();
     private final Handler main = new Handler(Looper.getMainLooper());
     private final List<String> left = new ArrayList<>();
     private Listener listener;
@@ -55,9 +64,32 @@ final class MemoryClear {
         this.listener = listener;
         left.clear();
         left.addAll(packages);
+        // Not the Settings themselves: the way leads through them, and their own Force stop would take the page away.
+        left.removeAll(java.util.Arrays.asList(SETTINGS));
         total = left.size();
         closed = 0;
+        forceStop = words(FORCE_STOP, "force stop");
+        ok = words(OK, "ok");
+        ok.add(service.getString(android.R.string.ok).trim().toLowerCase(Locale.ROOT));
         nextApp();
+    }
+
+    /** These texts of the TV's own Settings, as it shows them now; and the English one, for a Settings that names them otherwise. */
+    private Set<String> words(String[] names, String english) {
+        Set<String> out = new HashSet<>();
+        out.add(english);
+        for (String app : SETTINGS) {
+            try {
+                Resources texts = service.getPackageManager().getResourcesForApplication(app);
+                for (String name : names) {
+                    int id = texts.getIdentifier(name, "string", app);
+                    if (id != 0) out.add(texts.getString(id).trim().toLowerCase(Locale.ROOT));
+                }
+            } catch (PackageManager.NameNotFoundException | Resources.NotFoundException notHere) {
+                // The other one, or English.
+            }
+        }
+        return out;
     }
 
     void cancel() {
@@ -85,7 +117,11 @@ final class MemoryClear {
 
     /** Finds the app's Force stop and presses it; a greyed one means the app is not running at all. */
     private void pressForceStop(String pkg) {
-        AccessibilityNodeInfo button = find(service.getRootInActiveWindow(), FORCE_STOP);
+        AccessibilityNodeInfo root = service.getRootInActiveWindow();
+        // The page of the app before may still stand there, with its Force stop greyed by now: this one names its own app. One
+        // that names none is taken as it is after a while.
+        boolean here = find(root, namesOf(pkg)) != null || SystemClock.uptimeMillis() > stepUntil - PAGE_MS / 2;
+        AccessibilityNodeInfo button = here ? find(root, forceStop) : null;
         if (button == null) {
             if (SystemClock.uptimeMillis() < stepUntil) main.postDelayed(() -> pressForceStop(pkg), LOOK_MS);
             else nextApp();
@@ -102,10 +138,13 @@ final class MemoryClear {
     /** The "Force stop?" question: its OK. */
     private void confirm(String pkg, AccessibilityNodeInfo first) {
         AccessibilityNodeInfo root = service.getRootInActiveWindow();
-        AccessibilityNodeInfo ok = find(root, OK);
-        // On some firmware the question has no OK of its own but a second Force stop: not the same node as the first.
-        if (ok != null && !ok.equals(first)) {
-            if (click(ok)) closed++;
+        AccessibilityNodeInfo yes = find(root, ok);
+        // On some firmware the question has no OK of its own but a second Force stop. Only then: on Google's own Settings the
+        // question's heading reads the same.
+        if (yes == null) yes = find(root, forceStop);
+        // Not the button that asked, where the question's own reads the same.
+        if (yes != null && !yes.equals(first)) {
+            if (click(yes)) closed++;
             main.postDelayed(this::nextApp, LOOK_MS * 2);
             return;
         }
@@ -125,6 +164,10 @@ final class MemoryClear {
         listener.onDone(closed, free);
     }
 
+    private Set<String> namesOf(String pkg) {
+        return new HashSet<>(java.util.Arrays.asList(pkg.toLowerCase(Locale.ROOT), label(pkg).trim().toLowerCase(Locale.ROOT)));
+    }
+
     private String label(String pkg) {
         try {
             return service.getPackageManager().getApplicationLabel(service.getPackageManager().getApplicationInfo(pkg, 0)).toString();
@@ -134,15 +177,25 @@ final class MemoryClear {
     }
 
     private static boolean click(AccessibilityNodeInfo node) {
-        for (AccessibilityNodeInfo n = node; n != null; n = n.getParent()) {
-            if (n.isClickable()) return n.performAction(AccessibilityNodeInfo.ACTION_CLICK);
-        }
-        return node.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+        AccessibilityNodeInfo button = pressable(node);
+        return (button != null ? button : node).performAction(AccessibilityNodeInfo.ACTION_CLICK);
     }
 
-    /** The first node whose own text is one of these, ignoring case, breadth first: the list item rather than a heading. */
-    private static AccessibilityNodeInfo find(AccessibilityNodeInfo root, String[] texts) {
+    /** The node itself, or what it is written on; null for a heading. */
+    private static AccessibilityNodeInfo pressable(AccessibilityNodeInfo node) {
+        for (AccessibilityNodeInfo n = node; n != null; n = n.getParent()) {
+            if (n.isClickable()) return n;
+        }
+        return null;
+    }
+
+    /**
+     * The first node whose own text is one of these, ignoring case, breadth first: one that can be pressed before any other. A
+     * greyed Force stop may be neither, and is still the answer.
+     */
+    private static AccessibilityNodeInfo find(AccessibilityNodeInfo root, Set<String> texts) {
         if (root == null) return null;
+        AccessibilityNodeInfo other = null;
         List<AccessibilityNodeInfo> queue = new ArrayList<>();
         queue.add(root);
         for (int i = 0; i < queue.size() && i < 600; i++) {
@@ -150,14 +203,17 @@ final class MemoryClear {
             CharSequence t = n.getText();
             if (t != null) {
                 String s = t.toString().trim().toLowerCase(Locale.ROOT);
-                for (String want : texts) if (s.equals(want)) return n;
+                if (texts.contains(s)) {
+                    if (pressable(n) != null) return n;
+                    if (other == null) other = n;
+                }
             }
             for (int k = 0; k < n.getChildCount(); k++) {
                 AccessibilityNodeInfo child = n.getChild(k);
                 if (child != null) queue.add(child);
             }
         }
-        return null;
+        return other;
     }
 
     /** What is free right now, for the recent apps' Clear all button. */

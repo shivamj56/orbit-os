@@ -29,7 +29,7 @@
     <string name="home_settings_help">Orbit OS yerine özgün ana ekranı seçin; geri dönmek için Orbit OS seçin. Özgün başlatıcı etkin olmalı ve TV ana ekran seçicisini desteklemelidir. Devre dışıysa önce geri yükleme betiğini kullanın.</string>
     <string name="input_key_service_description">Uzaktan kumandanın Giriş tuşuna basıldığında giriş seçiciyi açar.</string>
     <string name="home_key_name">Ana ekran tuşu</string>
-    <string name="home_key_description">Uzaktan kumandanın ana ekran tuşunun bu başlatıcıyı açmasını sağlar.</string>
+    <string name="home_key_description">Ana ekran düğmesine bastığınızda ve TV’nin kendi ana ekranı geldiğinde Orbit’i açar ve bu TV ile eşlediğiniz telefonların TV’nin kumandası olmasını sağlar: telefonlar düğmelere basar, işaret eder ve yazar. Bunun için kumandada bastığınız düğmeleri, hangi uygulamanın açık olduğunu ve ekrandaki düğmelerle metin kutularını görür. Her uygulamada en son ayarladığınız ses düzeyini geri getirir, Çocuk saati bittiğinde ekranı örter, zamanlayıcınızın süresi dolduğunda TV’yi uyku moduna alır ve Tümünü temizle düğmesine bastığınızda uygulamaları kapatır. Son uygulamalar için, Orbit’in kendi panelleri için ve telefonunuzda Yardım açıkken o telefon için ekran görüntüsü alır.</string>
     <string name="card_prompt_title">%1$s uygulamasından yeni kart</string>
     <string name="card_prompt_body">%1$s ana ekranınızda bir kart gösterebilir. Gizli tutarsanız uygulamanın normal kutucuğu olduğu gibi kalır.</string>
     <string name="card_prompt_names">Kartın adı “%1$s”. Uygulamanın adı “%2$s”.</string>

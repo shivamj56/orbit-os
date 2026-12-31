@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="inputs">Manbalar</string>
+    <string name="inputs">Kirishlar</string>
     <string name="wifi">Wi-Fi</string>
     <string name="settings">Sozlamalar</string>
-    <string name="choose_input">Manbalar</string>
+    <string name="choose_input">Kirishlar</string>
     <string name="connected">Ulangan</string>
     <string name="standby">Kutish rejimi</string>
     <string name="not_connected">Qurilma yoʻq</string>
     <string name="live_tv">TV kanallar</string>
-    <string name="no_inputs">Manbalar topilmadi</string>
-    <string name="more_inputs">Boshqa manbalar</string>
+    <string name="no_inputs">Kirishlar topilmadi</string>
+    <string name="more_inputs">Boshqa kirishlar</string>
     <string name="good_morning">Xayrli tong</string>
     <string name="good_afternoon">Xayrli kun</string>
     <string name="good_evening">Xayrli kech</string>
@@ -53,9 +53,9 @@
     <string name="on">Yoqilgan</string>
     <string name="off">Oʻchiq</string>
     <string name="enable">Yoqish</string>
-    <string name="input_key_service_description">Pultdagi Input tugmasi bosilganda manbalar menyusini ochadi.</string>
+    <string name="input_key_service_description">Pultdagi Input tugmasi bosilganda kirishlar menyusini ochadi.</string>
     <string name="home_key_name">Home tugmasi</string>
-    <string name="home_key_description">Pultdagi Home tugmasi shu launcherni ochadigan qiladi.</string>
+    <string name="home_key_description">Bosh ekran tugmasini bosganingizda va televizorning o‘z bosh ekrani chiqqanda Orbit’ni ochadi va shu televizor bilan juftlagan telefonlaringizga uning pulti bo‘lish imkonini beradi: ular tugmalarni bosadi, ko‘rsatadi va yozadi. Buning uchun u pultda bosgan tugmalaringizni, qaysi ilova ochiqligini hamda ekrandagi tugmalar va matn maydonlarini ko‘radi. Har bir ilovada siz oxirgi marta sozlagan ovoz balandligini tiklaydi, Bolalar vaqti tugaganda ekranni to‘sib qo‘yadi, taymeringiz tugaganda televizorni uxlatadi, «Hammasini tozalash» tugmasini bosganingizda ilovalarni yopadi va ekranni suratga oladi: so‘nggi ilovalar uchun, Orbit’ning o‘z panellari uchun va telefoningizda Yordam ochiq turganda o‘sha telefon uchun.</string>
     <string name="card_prompt_title">%1$s dan yangi karta</string>
     <string name="card_prompt_body">%1$s bosh ekraningizda karta koʻrsatishi mumkin. Yashirin qoldirsangiz, ilovaning oddiy plitkasi oʻzgarmaydi.</string>
     <string name="card_prompt_names">Karta nomi: ‘%1$s’. Ilova: ‘%2$s’.</string>

@@ -681,7 +681,12 @@ final class VolumeSlider extends View {
         if (muted) {
             mutePaint.setColor(colour);
             mutePaint.setAlpha(alpha);
-            c.drawText(Words.t("Mute"), wx(NUMBER_END), knobY + 19f * u, mutePaint);
+            // As large as a number, and smaller where the word is longer than the room beside the knob.
+            String word = Words.t("Mute");
+            mutePaint.setTextSize(54f * u);
+            float room = (NUMBER_END - WINDOW_LEFT - 8f) * u, wide = mutePaint.measureText(word);
+            if (wide > room) mutePaint.setTextSize(54f * u * room / wide);
+            c.drawText(word, wx(NUMBER_END), knobY + mutePaint.getTextSize() * 0.35f, mutePaint);
         } else {
             digitPaint.setColor(blend(colour, Color.WHITE, 0.22f));
             digitPaint.setAlpha(alpha);

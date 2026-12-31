@@ -37,8 +37,6 @@ import android.media.MediaMetadata;
 import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
-import android.media.tv.TvInputInfo;
-import android.media.tv.TvInputManager;
 import android.net.ConnectivityManager;
 import android.net.LinkAddress;
 import android.net.LinkProperties;
@@ -53,6 +51,7 @@ import android.os.SystemClock;
 import android.provider.Settings;
 import android.text.TextPaint;
 import android.text.TextUtils;
+import android.text.format.DateFormat;
 import android.view.Choreographer;
 import android.view.Display;
 import android.view.KeyEvent;
@@ -340,7 +339,7 @@ final class ControlCenter extends View {
     private final Paint washPaint = new Paint(), glowPaint = new Paint();
     private int washFor;
     // the session itself: whose it is, the video's id (for the phone), and whether it takes a speed
-    private String mediaPkg, mediaId, artUrl, lastTold;
+    private String mediaPkg, mediaId, artUrl;
     private boolean speedOk;
     private float speedNow = 1f;
     private long readAt;
@@ -372,7 +371,8 @@ final class ControlCenter extends View {
     private boolean playing, muted;
     private int volPct, lightPct = 100;
     private String wifiLine = "", btLine = "", orbitLine = "";
-    private boolean wifiOn, btOn, orbitOn;
+    /** {@code orbitCloud}: this Orbit Home knows Orbit's cloud project, so that a phone can be linked from anywhere. */
+    private boolean wifiOn, btOn, orbitOn, orbitCloud;
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
@@ -387,6 +387,7 @@ final class ControlCenter extends View {
     ControlCenter(HomeKeyService service) {
         super(service);
         this.service = service;
+        onMenu = service.getResources().getBoolean(R.bool.panel_on_menu_key);
         windows = service.getSystemService(WindowManager.class);
         u = service.getResources().getDisplayMetrics().widthPixels / 1280f;
         blank.eraseColor(0xFF0B0C10);
@@ -435,7 +436,7 @@ final class ControlCenter extends View {
     private static final int[] SCENE_ICONS = {R.drawable.cc_film, R.drawable.cc_diya, R.drawable.cc_night};
 
     private void build() {
-        mod("orbit", PILL, 848, 48, 168, 48, 0);
+        mod("orbit", PILL, 828, 48, 188, 48, 0);
         // The remote's Settings button opens this panel now, so the TV's own Settings are one press from here (10 Nov:
         // the owner could not find his way to Developer options).
         mod("settings", CIRCLE, 1032, 48, 48, 48, 0);
@@ -502,6 +503,11 @@ final class ControlCenter extends View {
     /** Opens the panel: a picture of the screen first (this window is not on it yet), then the pour. */
     void open() {
         if (open || wantOpen || broken) return;
+        // Nothing in here speaks: with a screen reader on, the TV's own Settings.
+        if (Spoken.on(service)) {
+            service.ccOpen(SystemSettings.intent(service, android.provider.Settings.ACTION_SETTINGS));
+            return;
+        }
         if (!ensureWindow()) return;
         wantOpen = true;
         long now = SystemClock.uptimeMillis();
@@ -1097,8 +1103,8 @@ final class ControlCenter extends View {
                 drawText(c, "Orbit", m.x + 44f, m.tcy + 5.5f, chipText, a);
                 fill.setColor(orbitOn ? 0xFF30D158 : 0xFF8E8E93);
                 fill.setAlpha(Math.round(255f * a));
-                c.drawCircle(m.x + 100f, m.tcy, 4f, fill);
-                drawText(c, orbitLine, m.x + 112f, m.tcy + 5f, sub, a);
+                c.drawCircle(m.x + 93f, m.tcy, 4f, fill);
+                drawFit(c, orbitLine, m.x + 102f, m.tcy + 5f, 78f, sub, a);
                 break;
             }
             case "settings":
@@ -1117,7 +1123,7 @@ final class ControlCenter extends View {
                 capsule(c, m, R.drawable.cc_bt, "Bluetooth", btLine, 0xFF0A84FF, btOn, a);
                 break;
             case "cast":
-                capsule(c, m, R.drawable.cc_cast, Words.mark("Cast"), Words.mark("Ready as Family room"), 0xFF0FA3B1, true, a);
+                capsule(c, m, R.drawable.cc_cast, Words.mark("Cast"), "Ready as " + TvName.of(service), 0xFF0FA3B1, true, a);
                 break;
             case "np":
                 nowPlaying(c, m, a);
@@ -1161,7 +1167,7 @@ final class ControlCenter extends View {
         String text = m.label;
         if ("sleep".equals(m.id) && on) text = Words.t("Sleep · {n} min", "n", Math.max(1L, (service.ccSleepLeftMs() + 59_999L) / 60_000L));
         label.setTextAlign(Paint.Align.CENTER);
-        drawText(c, text, m.tcx, m.y + m.h + 25f, label, a);
+        drawFit(c, text, m.tcx, m.y + m.h + 25f, 100f, label, a);
         label.setTextAlign(Paint.Align.LEFT);
     }
 
@@ -1217,7 +1223,7 @@ final class ControlCenter extends View {
             // A channel has no length: say it is live instead of an empty line with no times.
             int keep = small.getColor();
             small.setColor(0xFFFF6B81);
-            drawText(c, "\u25CF LIVE", bx, by + 22f, small, a);
+            drawText(c, "\u25CF " + Words.t("LIVE"), bx, by + 22f, small, a);
             small.setColor(keep);
         }
         if (npDur > 0) {
@@ -1255,7 +1261,7 @@ final class ControlCenter extends View {
     private void slider(Canvas c, Mod m, String name, int icon, float value, String valueText, float a) {
         boolean f = m.id.equals(focus);
         float cy = m.tcy;
-        drawText(c, name, m.x + 26f, cy + 5.5f, title, a);
+        drawFit(c, name, m.x + 26f, cy + 5.5f, 78f, title, a);
         drawIcon(c, icon, m.x + 118f, cy, 20f, 0xADFFFFFF, a);
         float left = m.x + 146f, right = "sound".equals(m.id) ? m.x + m.w - 332f : m.x + m.w - 150f;
         float hh = f ? 16f : 10f;
@@ -1281,7 +1287,8 @@ final class ControlCenter extends View {
             fill.setColor(0x1AFFFFFF);
             fill.setAlpha(Math.round(26f * a));
             c.drawRoundRect(r, 20f, 20f, fill);
-            int oi = out.startsWith("Head") ? R.drawable.cc_headphones : out.startsWith("Sound") ? R.drawable.cc_soundbar : R.drawable.cc_speaker;
+            // By the English name (HomeKeyService.ccOutput), not by its translation.
+            int oi = outputName.startsWith("Head") ? R.drawable.cc_headphones : outputName.startsWith("Sound") ? R.drawable.cc_soundbar : R.drawable.cc_speaker;
             drawIcon(c, oi, lx + 22f, cy, 18f, 0xFFFFFFFF, a);
             drawText(c, out, lx + 40f, cy + 5.5f, chipText, a);
         } else {
@@ -1361,8 +1368,9 @@ final class ControlCenter extends View {
         drawText(c, clockText, 72f, y, clock, a);
         float w = clockWidth;
         drawText(c, ampmText, 72f + w + 6f, y, ampm, a);
-        drawText(c, dateText, 72f + w + 60f, y - 26f, title, a);
-        drawText(c, weatherText, 72f + w + 60f, y - 4f, sub, a);
+        float beside = 72f + w + (ampmText.isEmpty() ? 20f : Math.max(60f, ampm.measureText(ampmText) + 20f));
+        drawText(c, dateText, beside, y - 26f, title, a);
+        drawText(c, weatherText, beside, y - 4f, sub, a);
     }
 
     private float clockWidth;
@@ -1370,11 +1378,13 @@ final class ControlCenter extends View {
 
     private void readClock() {
         Calendar now = Calendar.getInstance();
-        int h = now.get(Calendar.HOUR);
-        clockText = (h == 0 ? 12 : h) + ":" + String.format(Locale.ROOT, "%02d", now.get(Calendar.MINUTE));
+        // Twelve hours or twenty-four as the TV is set, and the day in its language: as Home itself has them.
+        boolean whole = DateFormat.is24HourFormat(getContext());
+        int h = now.get(whole ? Calendar.HOUR_OF_DAY : Calendar.HOUR);
+        clockText = (h == 0 && !whole ? 12 : h) + ":" + String.format(Locale.ROOT, "%02d", now.get(Calendar.MINUTE));
         clockWidth = clock.measureText(clockText);
-        ampmText = now.get(Calendar.AM_PM) == Calendar.PM ? "pm" : "am";
-        dateText = String.format(Locale.ENGLISH, "%tA, %<te %<tB", now);
+        ampmText = whole ? "" : DateFormat.format("a", now).toString();
+        dateText = DateFormat.format(DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEEdMMMM"), now).toString();
         weatherText = service.ccWeatherLine();
     }
 
@@ -1423,7 +1433,9 @@ final class ControlCenter extends View {
             float tx = it.icon != 0 ? x + 40f : x;
             float maxW = ctw - (tx - left) - 90f;
             if (it.type == INFO) {
-                drawText(c, ellipsize(it.label, sub, ctw - 56f), x, mid + 5f, sub, a);
+                boolean below = it.sub != null && !it.sub.isEmpty();
+                drawText(c, ellipsize(it.label, sub, ctw - 56f), x, below ? mid - 3f : mid + 5f, sub, a);
+                if (below) drawText(c, ellipsize(it.sub, small, ctw - 56f), x, mid + 15f, small, a);
                 continue;
             }
             boolean two = it.sub != null && !it.sub.isEmpty();
@@ -1598,6 +1610,25 @@ final class ControlCenter extends View {
         wake();
     }
 
+    /** Every phone off this TV, for whoever sits in front of it. The row is alone on its card and has the focus, so OK asks once more. */
+    private Item phonesOff() {
+        Item off = new Item(ACTION, R.drawable.cc_close, Words.mark("Remove all phones"), Words.mark("Each one then needs a new code from this TV"));
+        String sure = Words.mark("Press OK again to remove them");
+        off.act = () -> {
+            if (!sure.equals(off.sub)) {
+                off.sub = sure;
+                Spoken.say(service, Words.t(sure));
+                return;
+            }
+            service.ccForgetPhones();
+            orbitOn = false;
+            orbitLine = orbitCloud ? Words.mark("Not linked") : Words.mark("Off");
+            closeDetail(false);
+            toast(Words.mark("All phones removed"), R.drawable.cc_phone);
+        };
+        return off;
+    }
+
     private static Item cycle(int icon, String label, String sub, String[] values, int index) {
         Item it = new Item(CYCLE, icon, label, sub);
         it.values = values;
@@ -1617,7 +1648,7 @@ final class ControlCenter extends View {
                 return d;
             }
             case "bt": {
-                d = new Detail(kind, R.drawable.cc_bt, 0xFF0A84FF, "Bluetooth", btOn ? Words.mark("On · visible as Family room") : Words.mark("Off"), from);
+                d = new Detail(kind, R.drawable.cc_bt, 0xFF0A84FF, "Bluetooth", btOn ? "On · visible as " + TvName.of(service) : Words.mark("Off"), from);
                 for (String[] dev : bluetoothDevices()) {
                     Item it = new Item(ACTION, iconFor(dev[2]), dev[0], dev[1]);
                     it.act = () -> closeThen(() -> service.ccOpen(SystemSettings.intent(service, Settings.ACTION_BLUETOOTH_SETTINGS)));
@@ -1629,8 +1660,8 @@ final class ControlCenter extends View {
                 return d;
             }
             case "cast": {
-                d = new Detail(kind, R.drawable.cc_cast, 0xFF0FA3B1, Words.mark("Cast to this TV"), Words.mark("Ready as Family room"), from);
-                d.items.add(new Item(INFO, 0, Words.mark("On your phone, open Screen Cast and choose Family room."), null));
+                d = new Detail(kind, R.drawable.cc_cast, 0xFF0FA3B1, Words.mark("Cast to this TV"), "Ready as " + TvName.of(service), from);
+                d.items.add(new Item(INFO, 0, "On your phone, open Screen Cast and choose " + TvName.of(service) + ".", null));
                 Item go = new Item(ACTION, R.drawable.cc_cast, Words.mark("Open Miracast"), Words.mark("Show your phone's screen here"));
                 go.act = () -> closeThen(() -> {
                     Intent i = AppSwitcher.launchIntent(service, CAST_APP);
@@ -1715,9 +1746,12 @@ final class ControlCenter extends View {
                     openApp.act = this::openPlayingApp;
                     d.items.add(openApp);
                 }
-                Item words = new Item(ACTION, R.drawable.cc_note, Words.mark("Lyrics"), Words.mark("The words on screen, in time with the song"));
-                words.act = () -> switchDetail("lyrics");
-                d.items.add(words);
+                // Only the Chalisa's words are the app's own; every other song's come from the internet.
+                if (service.getResources().getBoolean(R.bool.song_words) || PanelMedia.isChalisa(npTitle)) {
+                    Item words = new Item(ACTION, R.drawable.cc_note, Words.mark("Lyrics"), Words.mark("The words on screen, in time with the song"));
+                    words.act = () -> switchDetail("lyrics");
+                    d.items.add(words);
+                }
                 Item phone = new Item(ACTION, R.drawable.cc_phone, Words.mark("Continue on your phone"), Words.mark("Scan a code: it opens there, from here"));
                 phone.act = () -> switchDetail("phone");
                 d.items.add(phone);
@@ -1744,7 +1778,7 @@ final class ControlCenter extends View {
                     };
                     d.items.add(speed);
                 } else {
-                    d.items.add(new Item(INFO, 0, "Speed: " + (npApp.isEmpty() ? "this app" : npApp) + " keeps its own speed.", null));
+                    d.items.add(new Item(INFO, 0, npApp.isEmpty() ? Words.mark("This app keeps its own speed.") : "Speed: " + npApp + " keeps its own speed.", null));
                 }
                 Item subs = new Item(TOGGLE, R.drawable.cc_eye, Words.mark("Subtitles"), Words.mark("In apps that follow the TV's subtitle setting"));
                 subs.on = service.ccCaptions();
@@ -1796,9 +1830,9 @@ final class ControlCenter extends View {
                     }
                 }
                 String[][] lists = {
-                        {"Hanuman Chalisa", "Hanuman Chalisa", "With the words on screen (Lyrics)"},
-                        {"Morning aarti", "subah ki aarti", "Om Jai Jagdish Hare and more"},
-                        {"Chhath geet", "chhath puja geet", "Sharda Sinha and others"},
+                        {"Hanuman Chalisa", "Hanuman Chalisa", Words.mark("With the words on screen (Lyrics)")},
+                        {Words.mark("Morning aarti"), "subah ki aarti", "Om Jai Jagdish Hare"},
+                        {"Chhath geet", "chhath puja geet", "Sharda Sinha"},
                         {"Krishna bhajan", "krishna bhajan", null},
                         {"Ram bhajan", "ram bhajan", null},
                         {"Shiv bhajan", "shiv bhajan", null},
@@ -1839,6 +1873,14 @@ final class ControlCenter extends View {
                 return d;
             }
             case "orbit": {
+                if (!orbitCloud) {
+                    // No cloud project, no link code: here the phone is the remote on the home Wi-Fi.
+                    d = new Detail(kind, R.drawable.cc_phone, 0xFF30D158, "Orbit", orbitOn ? Words.mark("Your phone is paired") : Words.mark("No phone linked yet"), from);
+                    d.items.add(new Item(INFO, 0, orbitOn ? Words.mark("Your phone is the remote") : Words.mark("Orbit on your phone can be this TV's remote too."), null));
+                    if (orbitOn) d.items.add(phonesOff());
+                    d.items.add(new Item(INFO, 0, Words.mark("Privacy policy"), SetupActivity.PRIVACY));
+                    return d;
+                }
                 d = new Detail(kind, R.drawable.cc_phone, 0xFF30D158, "Orbit", orbitOn ? Words.mark("Your phone is linked to this TV") : Words.mark("No phone linked yet"), from);
                 d.items.add(new Item(INFO, 0, orbitOn ? Words.mark("Works on any network: at home, at work, anywhere.") : Words.mark("Open Orbit on your phone: Use from anywhere, Link."), null));
                 if (!orbitOn) {
@@ -1846,10 +1888,12 @@ final class ControlCenter extends View {
                     code.act = () -> closeThen(service::ccHome);
                     d.items.add(code);
                 }
+                if (orbitOn || PhonePortal.anyPaired(service)) d.items.add(phonesOff());
+                d.items.add(new Item(INFO, 0, Words.mark("Privacy policy"), SetupActivity.PRIVACY));
                 return d;
             }
             case "power": {
-                d = new Detail(kind, R.drawable.cc_power, 0xFFFF3B30, Words.mark("Power"), Words.mark("Family room TV"), from);
+                d = new Detail(kind, R.drawable.cc_power, 0xFFFF3B30, Words.mark("Power"), TvName.of(service), from);
                 Item sleep = new Item(ACTION, R.drawable.cc_moon, Words.mark("Sleep now"), Words.mark("Standby; the remote wakes it"));
                 sleep.act = () -> closeThen(service::ccSleepNow);
                 Item restart = new Item(ACTION, R.drawable.cc_restart, Words.mark("Restart"), Words.mark("Asks once more on the TV"));
@@ -1999,23 +2043,24 @@ final class ControlCenter extends View {
         }
     }
 
+    /** panel_on_menu_key: false in the app stores' build, where Menu stays the menu of the app in front. */
+    private static boolean onMenu = true;
+
     /**
      * The buttons that open and close the panel from anywhere: Settings and Menu (which of them a remote has varies),
      * and the TV+ button, whose app is switched off on this TV (scancode 396, VIDEO_APP_5, pressed 33 times on 10 Nov).
      */
     static boolean isPanelKey(KeyEvent e) {
         int code = e.getKeyCode(), scan = e.getScanCode();
-        return code == KeyEvent.KEYCODE_SETTINGS || code == KeyEvent.KEYCODE_MENU || code == KeyEvent.KEYCODE_VIDEO_APP_5
-                || scan == 396 || scan == 577 || scan == 139 || scan == 127;
+        if (code == KeyEvent.KEYCODE_SETTINGS) return true;
+        return onMenu && (code == KeyEvent.KEYCODE_MENU || code == KeyEvent.KEYCODE_VIDEO_APP_5
+                || scan == 396 || scan == 577 || scan == 139 || scan == 127);
     }
 
     /** Keys while the panel is open: all of them are its own, but the volume keys move its Sound slider too. */
     boolean onKey(KeyEvent e) {
         boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
         int code = e.getKeyCode();
-        if (down && e.getRepeatCount() == 0) {
-            android.util.Log.i("ControlCenter", "key " + KeyEvent.keyCodeToString(code) + " scan " + e.getScanCode());
-        }
         if (isPanelKey(e)) {
             if (!down) close();
             return true;
@@ -2289,8 +2334,9 @@ final class ControlCenter extends View {
         readNetwork();
         readBluetooth();
         String orbit = service.ccOrbit();
-        orbitOn = "Linked".equals(orbit);
-        orbitLine = orbit == null ? Words.mark("Off") : orbit;
+        orbitCloud = orbit != null;
+        orbitOn = orbitCloud ? "Linked".equals(orbit) : PhonePortal.anyPaired(service);
+        orbitLine = orbitCloud ? orbit : orbitOn ? Words.mark("Paired") : Words.mark("Off");
     }
 
     private MediaController session() {
@@ -2368,12 +2414,6 @@ final class ControlCenter extends View {
                     MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI}) {
                 if (uri == null) uri = md.getString(k);
             }
-        }
-        // What the app tells about its video (does YouTube name it?), once per title: read with `logcat -s ControlCenter`.
-        String told = mediaPkg + " id=" + mediaId + " art=" + (b != null ? "bitmap" : uri != null ? "address" : "none");
-        if (!told.equals(lastTold)) {
-            lastTold = told;
-            android.util.Log.i("ControlCenter", "session " + told);
         }
         if (b != null) {
             if (b != art) {
@@ -2483,7 +2523,7 @@ final class ControlCenter extends View {
     private void showLyricsState() {
         if (detail == null || detail.custom != LYRICS) return;
         detail.sub = lyricsLoading ? Words.mark("Looking for the words…") : lyrics == null ? Words.mark("No words found for this one") : lyrics.source
-                + (lyrics.synced ? "" : " · following the song's length");
+                + (lyrics.synced ? "" : " · " + Words.mark("following the song's length"));
     }
 
     /** Which line is being sung now, as a fraction between lines, so the words can glide. */
@@ -2606,7 +2646,7 @@ final class ControlCenter extends View {
         @SuppressWarnings("deprecation") WifiInfo info = wm.getConnectionInfo();
         String s = info != null ? info.getSSID() : null;
         if (s == null || s.isEmpty() || s.contains("unknown ssid")) return null;
-        return s.startsWith("\"") && s.endsWith("\"") ? s.substring(1, s.length() - 1) : s;
+        return Words.name(s.startsWith("\"") && s.endsWith("\"") ? s.substring(1, s.length() - 1) : s);
     }
 
     private String signal() {
@@ -2707,20 +2747,9 @@ final class ControlCenter extends View {
     /** HDMI and AV inputs the TV lists: name, what is plugged in, and the input's id. */
     private List<String[]> inputs() {
         List<String[]> out = new ArrayList<>();
-        TvInputManager tim = service.getSystemService(TvInputManager.class);
-        if (tim == null) return out;
-        try {
-            for (TvInputInfo info : tim.getTvInputList()) {
-                if (!info.isPassthroughInput() || info.isHidden(service) || info.getParentId() != null) continue;
-                CharSequence name = info.loadCustomLabel(service);
-                if (name == null || name.length() == 0) name = info.loadLabel(service);
-                int state = tim.getInputState(info.getId());
-                String line = state == TvInputManager.INPUT_STATE_CONNECTED ? Words.mark("Connected")
-                        : state == TvInputManager.INPUT_STATE_CONNECTED_STANDBY ? Words.mark("Connected, asleep") : Words.mark("Nothing connected");
-                out.add(new String[]{name.toString(), line, info.getId()});
-            }
-        } catch (RuntimeException unavailable) {
-            // shown as Google TV only
+        for (TvInputs.Input input : TvInputs.list(service)) {
+            String line = input.connected() ? Words.mark("Connected") : input.asleep() ? Words.mark("Connected, asleep") : Words.mark("Nothing connected");
+            out.add(new String[]{input.name, line, input.id});
         }
         return out;
     }
@@ -2754,10 +2783,19 @@ final class ControlCenter extends View {
         p.setAlpha(keep);
     }
 
+    /** A name in its own room: many languages' words are longer than English ones, and are drawn smaller, not over what is beside them. */
+    private static void drawFit(Canvas c, String s, float x, float y, float room, TextPaint p, float a) {
+        String words = Words.tm(s);
+        float size = p.getTextSize(), wide = p.measureText(words);
+        if (wide > room) p.setTextSize(Math.max(size * 0.7f, size * room / wide));
+        drawText(c, ellipsize(words, p, room), x, y, p, a);
+        p.setTextSize(size);
+    }
+
     private static String ellipsize(String s, TextPaint p, float w) {
         if (s == null) return "";
         s = Words.tm(s);
-        return TextUtils.ellipsize(s, p, w, TextUtils.TruncateAt.END).toString();
+        return Words.done(TextUtils.ellipsize(s, p, w, TextUtils.TruncateAt.END).toString());
     }
 
     private static String[] wrap(String s, TextPaint p, float w, int lines) {
@@ -2767,7 +2805,7 @@ final class ControlCenter extends View {
         int space = s.lastIndexOf(' ', cut);
         if (space > 0) cut = space;
         String first = s.substring(0, cut).trim(), rest = s.substring(cut).trim();
-        return new String[]{first, ellipsize(rest, p, w)};
+        return new String[]{Words.done(first), ellipsize(Words.done(rest), p, w)};
     }
 
     private static String time(long ms) {
@@ -2775,12 +2813,8 @@ final class ControlCenter extends View {
         return h > 0 ? String.format(Locale.ROOT, "%d:%02d:%02d", h, m, r) : String.format(Locale.ROOT, "%d:%02d", m, r);
     }
 
-    private static String clockOf(long at) {
-        Calendar c = Calendar.getInstance();
-        c.setTimeInMillis(at);
-        int h = c.get(Calendar.HOUR);
-        return (h == 0 ? 12 : h) + ":" + String.format(Locale.ROOT, "%02d", c.get(Calendar.MINUTE))
-                + (c.get(Calendar.AM_PM) == Calendar.PM ? " pm" : " am");
+    private String clockOf(long at) {
+        return DateFormat.getTimeFormat(getContext()).format(new java.util.Date(at));
     }
 
     private static float clamp(float v, float a, float b) {

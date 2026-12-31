@@ -73,7 +73,7 @@
     <string name="enable">Dayakan</string>
     <string name="input_key_service_description">Membuka penukar input apabila butang Input pada alat kawalan jauh ditekan.</string>
     <string name="home_key_name">Butang Skrin Utama</string>
-    <string name="home_key_description">Menjadikan butang Skrin Utama pada alat kawalan jauh membuka pelancar ini.</string>
+    <string name="home_key_description">Membuka Orbit apabila anda menekan butang Skrin Utama dan apabila skrin utama asal TV muncul, serta membolehkan telefon yang anda gandingkan dengan TV ini menjadi alat kawalan jauhnya: telefon itu menekan butang, menggerakkan penuding dan menaip. Untuk itu, perkhidmatan ini melihat butang yang anda tekan pada alat kawalan jauh, apl yang sedang dibuka, serta butang dan kotak teks pada skrin. Perkhidmatan ini mengembalikan kelantangan setiap apl kepada tahap yang terakhir anda tetapkan dalam apl itu, menutupi skrin apabila Masa kanak-kanak tamat, menidurkan TV apabila pemasa tidur anda tamat, menutup apl apabila anda menekan Kosongkan semua, dan mengambil gambar skrin untuk apl terbaharu, untuk panel Orbit sendiri dan, semasa Bantuan dibuka pada telefon anda, untuk telefon itu.</string>
     <string name="card_prompt_title">Kad baharu daripada %1$s</string>
     <string name="card_prompt_body">%1$s boleh memaparkan kad pada skrin utama anda. Jika kad itu kekal tersembunyi, jubin biasa apl itu tidak berubah.</string>
     <string name="card_prompt_names">Kad ini dinamakan “%1$s”. Aplnya ialah “%2$s”.</string>

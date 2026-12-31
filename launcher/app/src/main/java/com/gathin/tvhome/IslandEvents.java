@@ -114,7 +114,7 @@ final class IslandEvents {
             TvInputInfo info = tim == null ? null : tim.getTvInputInfo(inputId);
             if (info == null || info.getType() != TvInputInfo.TYPE_HDMI) return;
             CharSequence label = info.loadLabel(context);
-            island.show(new TvIsland.Event("in:" + inputId, (label == null ? "HDMI" : label.toString()) + " connected",
+            island.show(new TvIsland.Event("in:" + inputId, Words.t("{name} connected", "name", label == null ? "HDMI" : label),
                     Words.mark("Press Inputs to watch it"), VIOLET, TvIsland.ICON_HDMI, null, null, 3500L));
         }
     };

@@ -72,8 +72,8 @@
     <string name="off">Dezactivat</string>
     <string name="enable">Activează</string>
     <string name="input_key_service_description">Deschide selectorul de intrare când se apasă butonul Intrare al telecomenzii.</string>
-    <string name="home_key_name">Butonul Pornire</string>
-    <string name="home_key_description">Face ca butonul Pornire al telecomenzii să deschidă acest launcher.</string>
+    <string name="home_key_name">Butonul Ecran de pornire</string>
+    <string name="home_key_description">Deschide Orbit atât când apeși butonul Ecran de pornire, cât și când apare ecranul de pornire propriu al televizorului, și lasă telefoanele pe care le asociezi cu acest televizor să fie telecomanda lui: apasă butoane, mișcă cursorul și tastează. Pentru asta vede ce butoane apeși pe telecomandă, ce aplicație este deschisă, precum și butoanele și casetele de text de pe ecran. Readuce fiecare aplicație la ultimul volum pe care l-ai setat în ea, acoperă ecranul când se termină Timpul copiilor, pune televizorul în repaus când expiră temporizatorul tău, închide aplicațiile când apeși Șterge tot și face capturi de ecran pentru aplicațiile recente, pentru panourile proprii Orbit și, cât timp pe telefonul tău este deschis modul Ajutor, pentru acel telefon.</string>
     <string name="card_prompt_title">Card nou de la %1$s</string>
     <string name="card_prompt_body">%1$s poate afișa un card pe ecranul tău de pornire. Dacă îl ții ascuns, caseta obișnuită a aplicației rămâne cum este.</string>
     <string name="card_prompt_names">Cardul se numește „%1$s”. Aplicația se numește „%2$s”.</string>

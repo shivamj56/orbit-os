@@ -55,7 +55,7 @@
     <string name="enable">Inschakelen</string>
     <string name="input_key_service_description">Opent de ingangskeuze als je op de Input-knop van de afstandsbediening drukt.</string>
     <string name="home_key_name">Home-knop</string>
-    <string name="home_key_description">Laat de Home-knop van de afstandsbediening deze launcher openen.</string>
+    <string name="home_key_description">Opent Orbit als je op Home drukt en als het eigen startscherm van de tv verschijnt, en laat de telefoons die je met deze tv koppelt de afstandsbediening zijn: ze drukken, wijzen aan en typen. Daarvoor ziet de service welke knoppen op de afstandsbediening worden ingedrukt, welke app openstaat en welke knoppen en tekstvakken op het scherm staan. De service herstelt in elke app het volume dat je daar het laatst hebt ingesteld, dekt het scherm af als de Kinderkijktijd voorbij is, zet de tv in slaapstand als je slaaptimer afloopt, sluit apps als je op Alles wissen drukt en maakt afbeeldingen van het scherm voor de recente apps, voor de eigen panelen van Orbit en, zolang Hulp op je telefoon openstaat, voor die telefoon.</string>
     <string name="card_prompt_title">Nieuwe kaart van %1$s</string>
     <string name="card_prompt_body">%1$s kan een kaart op je startscherm tonen. Als je hem verborgen houdt, blijft de gewone tegel van de app zoals hij is.</string>
     <string name="card_prompt_names">De kaart heet \'%1$s\'. De app heet \'%2$s\'.</string>

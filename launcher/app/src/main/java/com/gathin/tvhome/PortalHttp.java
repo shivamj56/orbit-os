@@ -49,11 +49,14 @@ final class PortalHttp {
     }
 
     static final class Request {
+        /** The address it came from. */
+        final String from;
         final String method, path;
         final byte[] body;
         private final Map<String, String> query, headers;
 
-        Request(String method, String path, Map<String, String> query, Map<String, String> headers, byte[] body) {
+        Request(String from, String method, String path, Map<String, String> query, Map<String, String> headers, byte[] body) {
+            this.from = from;
             this.method = method;
             this.path = path;
             this.query = query;
@@ -264,7 +267,8 @@ final class PortalHttp {
         try {
             Response response = routes.answer(request);
             return response != null ? response : Response.error(500, "The TV had no answer.");
-        } catch (RuntimeException failed) {
+        } catch (RuntimeException | StackOverflowError failed) {
+            // The second one is JSON nested thousands deep, read or written out again: it must not take Home down with it.
             return Response.error(500, "Something went wrong on the TV.");
         }
     }
@@ -365,7 +369,7 @@ final class PortalHttp {
                 have += got;
             }
         }
-        return new Request(method, path, query, headers, body);
+        return new Request(client.getInetAddress().getHostAddress(), method, path, query, headers, body);
     }
 
     private static void waitAtMost(Socket client, long deadline) throws IOException {

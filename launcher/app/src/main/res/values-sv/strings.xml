@@ -59,7 +59,7 @@
     <string name="enable">Aktivera</string>
     <string name="input_key_service_description">Öppnar ingångsväljaren när du trycker på fjärrkontrollens Input-knapp.</string>
     <string name="home_key_name">Hemknapp</string>
-    <string name="home_key_description">Låter fjärrkontrollens hemknapp öppna den här startskärmen.</string>
+    <string name="home_key_description">Öppnar Orbit när du trycker på Hem och när tv:ns egen startskärm dyker upp, och låter mobilerna du parkopplar med den här tv:n vara dess fjärrkontroll: de trycker, pekar och skriver. För att kunna det ser tjänsten vilka knappar på fjärrkontrollen som trycks ned, vilken app som är öppen och vilka knappar och textfält som finns på skärmen. Den återställer volymen i varje app till den du senast ställde in där, täcker över skärmen när Barnens tv-tid är slut, försätter tv:n i viloläge när din insomningstimer går ut, stänger appar när du trycker på Rensa alla och tar bilder av skärmen till de senaste apparna, till Orbits egna paneler och, medan Hjälp är öppen på mobilen, till den mobilen.</string>
     <string name="card_prompt_title">Nytt kort från %1$s</string>
     <string name="card_prompt_body">%1$s kan visa ett kort på startskärmen. Om du döljer det ser appens vanliga bricka ut som förut.</string>
     <string name="card_prompt_names">Kortet heter ”%1$s”. Appen heter ”%2$s”.</string>

@@ -29,7 +29,7 @@
     <string name="home_settings_help">Wybierz oryginalny ekran główny, aby przestać używać Orbit OS jako domyślnego, albo wybierz Orbit OS, aby wrócić. Oryginalny launcher musi być włączony, a telewizor musi udostępniać wybór ekranu głównego. Jeśli został wyłączony, najpierw użyj skryptu przywracania.</string>
     <string name="input_key_service_description">Otwiera wybór wejścia po naciśnięciu przycisku Input na pilocie.</string>
     <string name="home_key_name">Przycisk Home</string>
-    <string name="home_key_description">Sprawia, że przycisk Home na pilocie otwiera ten ekran główny.</string>
+    <string name="home_key_description">Otwiera Orbit, gdy naciśniesz przycisk ekranu głównego oraz gdy pojawi się fabryczny ekran główny telewizora, i pozwala, aby telefony, które sparujesz z tym telewizorem, były jego pilotem: naciskają przyciski, przesuwają kursor i piszą. W tym celu widzi, które przyciski naciskasz na pilocie, która aplikacja jest otwarta, oraz przyciski i pola tekstowe na ekranie. Przywraca każdej aplikacji głośność ustawioną w niej ostatnio przez Ciebie, zasłania ekran, gdy skończy się Czas dla dzieci, usypia telewizor, gdy minie czas Twojego wyłącznika czasowego, zamyka aplikacje, gdy naciśniesz Wyczyść wszystko, i robi zrzuty ekranu na potrzeby ostatnich aplikacji, własnych paneli Orbit oraz, gdy na Twoim telefonie jest otwarta Pomoc, tego telefonu.</string>
     <string name="card_prompt_title">Nowa karta z aplikacji %1$s</string>
     <string name="card_prompt_body">Aplikacja %1$s może pokazać kartę na ekranie głównym. Jeśli zostawisz ją ukrytą, zwykły kafelek aplikacji się nie zmieni.</string>
     <string name="card_prompt_names">Karta nazywa się „%1$s”. Aplikacja to „%2$s”.</string>

@@ -47,7 +47,7 @@
     <string name="enable">Ota käyttöön</string>
     <string name="input_key_service_description">Avaa lähteen valinnan, kun kaukosäätimen lähdepainiketta painetaan.</string>
     <string name="home_key_name">Koti-painike</string>
-    <string name="home_key_description">Kaukosäätimen Koti-painike avaa tämän käynnistimen.</string>
+    <string name="home_key_description">Avaa Orbitin, kun painat Koti-painiketta ja kun TV:n oma aloitusnäyttö tulee näkyviin, ja antaa tähän TV:hen yhdistämiesi puhelimien toimia sen kaukosäätimenä: ne painavat, osoittavat ja kirjoittavat. Sitä varten palvelu näkee, mitä kaukosäätimen painikkeita painetaan, mikä sovellus on auki ja mitkä painikkeet ja tekstikentät ovat näytöllä. Se palauttaa jokaiseen sovellukseen siinä viimeksi asettamasi äänenvoimakkuuden, peittää näytön, kun Lasten aika on ohi, siirtää TV:n lepotilaan, kun uniajastimesi päättyy, sulkee sovelluksia, kun painat Tyhjennä kaikki, ja ottaa kuvia näytöstä viimeisimpiä sovelluksia varten, Orbitin omia paneeleja varten ja puhelintasi varten silloin, kun Apu on siinä auki.</string>
     <string name="card_prompt_title">Uusi kortti sovellukselta %1$s</string>
     <string name="card_prompt_body">%1$s voi näyttää kortin kotinäkymässäsi. Jos pidät sen piilossa, sovelluksen tavallinen ruutu pysyy ennallaan.</string>
     <string name="card_prompt_names">Kortin nimi on ”%1$s”. Sovellus on ”%2$s”.</string>

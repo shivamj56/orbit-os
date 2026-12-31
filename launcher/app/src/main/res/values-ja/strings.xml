@@ -73,7 +73,7 @@
     <string name="enable">有効にする</string>
     <string name="input_key_service_description">リモコンの入力ボタンを押すと、入力切替を開きます。</string>
     <string name="home_key_name">ホームボタン</string>
-    <string name="home_key_description">リモコンのホームボタンでこのランチャーを開きます。</string>
+    <string name="home_key_description">ホームボタンを押したときと、テレビのもとのホーム画面が出てきたときにOrbitを開き、このテレビとペア設定したスマートフォンをテレビのリモコンとして使えるようにします（ボタンを押す、ポインタを動かす、文字を入力する）。そのために、リモコンでどのボタンが押されたか、どのアプリが開いているか、画面上のボタンとテキストボックスを確認します。各アプリの音量をそのアプリで最後に設定した音量に戻し、キッズタイムが終わると画面を覆い、スリープタイマーが終わるとテレビをスリープさせ、「すべてクリア」を押すとアプリを閉じます。また、「最近使ったアプリ」とOrbit自身のパネルのため、そしてスマートフォンでヘルプを開いている間はそのスマートフォンのために、画面の画像を撮影します。</string>
     <string name="card_prompt_title">%1$sからの新しいカード</string>
     <string name="card_prompt_body">%1$sはホーム画面にカードを表示できます。非表示にすると、アプリの通常のタイルはそのままです。</string>
     <string name="card_prompt_names">カード名は「%1$s」、アプリは「%2$s」です。</string>

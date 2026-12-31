@@ -73,7 +73,7 @@
     <string name="enable">Aktivizo</string>
     <string name="input_key_service_description">Hap ndërruesin e hyrjeve kur shtypet butoni Hyrja i telekomandës.</string>
     <string name="home_key_name">Butoni Kreu</string>
-    <string name="home_key_description">Bën që butoni Kreu i telekomandës të hapë këtë nisës.</string>
+    <string name="home_key_description">Hap Orbit kur shtypni butonin Kreu dhe kur shfaqet ekrani bazë i vetë televizorit, dhe i lejon telefonat që çiftoni me këtë televizor të jenë telekomanda e tij: ata shtypin butona, lëvizin treguesin dhe shkruajnë. Për këtë, sheh cilët butona shtypni në telekomandë, cili aplikacion është i hapur, si dhe butonat dhe kutitë e tekstit në ekran. I rikthen çdo aplikacioni volumin që keni vendosur në të herën e fundit, e mbulon ekranin kur mbaron Koha e fëmijëve, e vë televizorin në gjumë kur mbaron kohëmatësi juaj i gjumit, mbyll aplikacionet kur shtypni «Pastro të gjitha» dhe nxjerr pamje të ekranit për aplikacionet e fundit, për panelet e vetë Orbit dhe, ndërkohë që Ndihma është e hapur në telefonin tuaj, për atë telefon.</string>
     <string name="card_prompt_title">Kartë e re nga %1$s</string>
     <string name="card_prompt_body">%1$s mund të shfaqë një kartë në ekranin tënd bazë. Nëse e mban të fshehur, pllaka normale e aplikacionit mbetet siç është.</string>
     <string name="card_prompt_names">Karta quhet „%1$s”. Aplikacioni është „%2$s”.</string>

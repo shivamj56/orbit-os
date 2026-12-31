@@ -88,6 +88,10 @@ public class HomeKeyService extends AccessibilityService {
     private final Set<String> stockHome = new HashSet<>();
     /** stock_home_redirect, the stock launcher's package. */
     private String stockHomePackage = "";
+    /** The redirect is SelfSetup's: this helper takes the Home key itself, as on a TV whose Home is Orbit. */
+    private boolean selfHome;
+    /** The person set this TV up on the TV itself, and then gave the Home button back to the TV's own home screen. */
+    private boolean homeLeft;
     /** power_on_home: the Live TV package to send back to Home, empty when off; armed until this uptime or a key. */
     private String powerOnLiveTv = "";
     private long powerOnUntil;
@@ -129,9 +133,19 @@ public class HomeKeyService extends AccessibilityService {
     private PointerCursor pointer;
     /** Orbit from anywhere: the phone's commands through Firebase; null without a Firebase project in the theme. */
     private OrbitCloud cloud;
+    /** Messages from the family's phone that came while the TV slept, oldest first: {from, text}. */
+    private final java.util.ArrayDeque<String[]> messagesWaiting = new java.util.ArrayDeque<>();
+    private static final int MESSAGES_KEPT = 5;
+    private BroadcastReceiver wakeReceiver;
+    private int messageNumber;
+    private final Runnable waitingMessages = this::showWaitingMessages;
     /** Help mode (phone/SPEC.md): the screen, a couple of times a second, for the owner's phone. */
     private HelpMode help;
     private MemoryClear memoryClear;
+    /** Kids' time: the clock, and the lock over the screen. */
+    private KidsGuard kids;
+    /** What Kids' time paused, to go on with when there is more time. */
+    private final List<MediaController> pausedForKids = new ArrayList<>();
     /** The Control Center: the remote's Settings button, or Up at the top of Home. */
     private ControlCenter controlCenter;
     /** Home pressed while a video plays: the apps over the video, which keeps playing (no picture-in-picture here). */
@@ -229,6 +243,15 @@ public class HomeKeyService extends AccessibilityService {
             portal.stop();
             portal = null;
         }
+        if (wakeReceiver != null) {
+            unregisterReceiver(wakeReceiver);
+            wakeReceiver = null;
+        }
+        handler.removeCallbacks(waitingMessages);
+        if (kids != null) {
+            kids.release();
+            kids = null;
+        }
         if (help != null) {
             help.release();
             help = null;
@@ -311,7 +334,24 @@ public class HomeKeyService extends AccessibilityService {
         GuardKeep.stepOut(this);
     }
 
+    /** Switched on in the TV's Settings before the guide asked: nothing below has started. */
+    private boolean waitsForYes;
+
+    /** The person agreed, or a phone or a computer sets this TV up: the helper that waited starts now. Main thread. */
+    static void yesGiven() {
+        HomeKeyService service = running;
+        if (service == null || !service.waitsForYes) return;
+        service.waitsForYes = false;
+        service.loadConfig();
+    }
+
     private void loadConfig() {
+        // What it is for comes before what it does (docs/play-tv.md): the guide opens at that page. Not at every start of the TV.
+        waitsForYes = SelfSetup.needsYes(this);
+        if (waitsForYes) {
+            if (SystemClock.elapsedRealtime() > BOOT_WINDOW_MS) SetupActivity.askFirst(this);
+            return;
+        }
         // Keycodes and the panel choice can also come from a theme; theme.sh restarts this service.
         Config config = Config.load(this);
         // restore_key_services: note that this helper runs, so Home can put it back after a force stop. Here, not
@@ -360,7 +400,7 @@ public class HomeKeyService extends AccessibilityService {
                 }
             });
             movieNightScancodes = getResources().getIntArray(R.array.movie_night_scancodes);
-            CricketScore.start(this);
+            if (getResources().getBoolean(R.bool.cricket_score)) CricketScore.start(this);
             pointer = new PointerCursor(this);
             help = new HelpMode(this, new HelpMode.Host() {
                 @Override
@@ -390,15 +430,22 @@ public class HomeKeyService extends AccessibilityService {
             portal = new PhonePortal(this, new PhonePortal.Host() {
                 @Override
                 public void showPairingCode(String code, String url) {
-                    if (island == null || portal == null) return;
+                    Spoken.say(HomeKeyService.this, Spoken.digits(code));
+                    if (SetupActivity.takesCode(code) || island == null || portal == null) return;
                     String address = url == null ? Words.mark("The TV is not on the Wi-Fi") : "Open " + url.replaceFirst("^https?://", "").replaceAll("/$", "") + " on your phone";
-                    island.show(new TvIsland.Event("pair", "Phone code   " + code.substring(0, 3) + " " + code.substring(3), address,
+                    island.show(new TvIsland.Event("pair", "Phone code   " + Words.digits(code.substring(0, 3) + " " + code.substring(3)), address,
                             0xFF74D1FF, TvIsland.ICON_PHONE, null, portal.qr(), 180_000L));
                 }
 
                 @Override
                 public void hidePairingCode() {
+                    SetupActivity.codeGone();
                     if (island != null) island.dismiss("pair");
+                }
+
+                @Override
+                public void paired() {
+                    SetupActivity.phonePaired();
                 }
 
                 @Override
@@ -429,6 +476,26 @@ public class HomeKeyService extends AccessibilityService {
                 }
             });
             portal.start();
+            kids = new KidsGuard(this, new KidsHost());
+            wakeReceiver = new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context context, Intent intent) {
+                    if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
+                        if (kids != null) kids.screenOff();
+                        // The sleep timer was for this evening: Android stops counting in standby, and would switch the TV off tomorrow.
+                        ccSleepIn(0);
+                        ccPauseIn(0);
+                        return;
+                    }
+                    if (kids != null) kids.screenOn();
+                    // After the wake film, when the picture is there to read on.
+                    handler.removeCallbacks(waitingMessages);
+                    handler.postDelayed(waitingMessages, 4000L);
+                }
+            };
+            IntentFilter screen = new IntentFilter(Intent.ACTION_SCREEN_ON);
+            screen.addAction(Intent.ACTION_SCREEN_OFF);
+            registerReceiver(wakeReceiver, screen);
             cloud = OrbitCloud.create(this, new OrbitCloud.Host() {
                 @Override
                 public void showLinkCode(String code) {
@@ -437,7 +504,7 @@ public class HomeKeyService extends AccessibilityService {
                         island.dismiss("orbit-link");
                         return;
                     }
-                    island.show(new TvIsland.Event("orbit-link", "Orbit link code   " + code.substring(0, 4) + " " + code.substring(4),
+                    island.show(new TvIsland.Event("orbit-link", "Orbit link code   " + Words.digits(code.substring(0, 4) + " " + code.substring(4)),
                             Words.mark("On your phone: Orbit, Use from anywhere, Link"), 0xFF74D1FF, TvIsland.ICON_PHONE, null, null, 120_000L));
                 }
 
@@ -460,14 +527,7 @@ public class HomeKeyService extends AccessibilityService {
         frontAppKeys = RemoteKeys.parseFrontAppKeys(config.appKeys);
         frontAppScancodes = RemoteKeys.parseFrontAppScancodes(config.appKeys);
         boolean watchFront = !frontAppKeys.isEmpty() || !frontAppScancodes.isEmpty();
-        stockHome.clear();
-        stockHomePackage = config.stockHomeRedirect;
-        if (!config.stockHomeRedirect.isEmpty()) {
-            Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(config.stockHomeRedirect);
-            for (ResolveInfo ri : getPackageManager().queryIntentActivities(home, PackageManager.MATCH_DISABLED_COMPONENTS)) {
-                stockHome.add(ri.activityInfo.name);
-            }
-        }
+        readStockHome(config);
         // power_on_home, off by default. Not with boot_to_live_tv, or with Live TV picked as the Open on start app:
         // those open Live TV on purpose at boot.
         String openOnStart = config.openOnStartChoice
@@ -497,6 +557,44 @@ public class HomeKeyService extends AccessibilityService {
             gamepads = new GamepadPassthrough(this);
             gamepads.start();
         }
+        SetupActivity.helperUp(this);
+    }
+
+    /** The Home button is Orbit's to answer. Not where the person gave it back to the TV's own home screen (SelfSetup). */
+    private boolean homeOurs() {
+        return selfHome || (stockHome.isEmpty() && !homeLeft);
+    }
+
+    /**
+     * The home screen may have been chosen in Android's own Settings since: that choice counts too (SelfSetup.noteHome). Asked
+     * as the button goes down, on a TV that was set up on the TV itself.
+     */
+    private void homeAsChosenNow() {
+        if (SelfSetup.on(this) && SelfSetup.noteHome(this)) homeChanged();
+    }
+
+    private void readStockHome(Config config) {
+        SelfSetup.noteHome(this);
+        stockHome.clear();
+        stockHomePackage = config.stockHomeRedirect;
+        selfHome = !stockHomePackage.isEmpty() && stockHomePackage.equals(SelfSetup.redirect(this));
+        homeLeft = SelfSetup.leavesHome(this);
+        if (stockHomePackage.isEmpty()) return;
+        Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(stockHomePackage);
+        for (ResolveInfo ri : getPackageManager().queryIntentActivities(home, PackageManager.MATCH_DISABLED_COMPONENTS)) {
+            stockHome.add(ri.activityInfo.name);
+        }
+    }
+
+    /** What the Home button opens was chosen on the TV or from the phone (SelfSetup). Main thread. */
+    static void homeChanged() {
+        HomeKeyService service = running;
+        if (service != null) service.readStockHome(Config.load(service));
+    }
+
+    /** This helper is bound: the TV's switch for it is on, and the TV runs it. */
+    static boolean isUp() {
+        return running != null;
     }
 
     /** A tap's target: the "front:" entry while the button's own app is already in front, else the usual one. */
@@ -513,14 +611,31 @@ public class HomeKeyService extends AccessibilityService {
         return false;
     }
 
+    private static final String BUTTONS = "OrbitButtons";
+
+    /**
+     * What a remote's button sends, for one that does nothing: only once somebody asked from a computer (adb shell setprop
+     * log.tag.OrbitButtons VERBOSE), and never a key that types. What people press goes into no log.
+     */
+    private static boolean tellsButton(KeyEvent event) {
+        return !event.isPrintingKey() && android.util.Log.isLoggable(BUTTONS, android.util.Log.VERBOSE);
+    }
+
     @Override
     protected boolean onKeyEvent(KeyEvent event) {
+        // Nobody has read yet what this is for (loadConfig): every key goes where it would go without this helper.
+        if (waitsForYes) return false;
+        // Kids' time has the whole screen: every key is its own, but for the volume and the power.
+        if (kids != null && kids.isUp() && kids.onKey(event)) return true;
+        // The guide on the TV is trying the Home button out.
+        if (event.getKeyCode() == KeyEvent.KEYCODE_HOME && SetupActivity.waitsForHome()) {
+            if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) SetupActivity.homePressed(this);
+            return true;
+        }
         if (opening != null && event.getAction() == KeyEvent.ACTION_DOWN) opening.onAnyKey();
         if (controlCenter != null && controlCenter.isActive()) return controlCenter.onKey(event);
-        if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
-            // Which button sent what: read with `logcat -s OwnerKeys` when a remote's button does nothing.
-            android.util.Log.i("OwnerKeys", KeyEvent.keyCodeToString(event.getKeyCode()) + " scan " + event.getScanCode()
-                    + " in " + frontActivity);
+        if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0 && tellsButton(event)) {
+            android.util.Log.v(BUTTONS, KeyEvent.keyCodeToString(event.getKeyCode()) + " scan " + event.getScanCode());
         }
         if (shelf != null && shelf.isOpen()) {
             // The strip over the video has the keys; the panel's button still brings the panel (the strip goes).
@@ -561,7 +676,8 @@ public class HomeKeyService extends AccessibilityService {
             }
             return true;
         }
-        if (appReturn != null && event.getKeyCode() == KeyEvent.KEYCODE_HOME && !homeLongPressHome && stockHome.isEmpty()) {
+        if (event.getKeyCode() == KeyEvent.KEYCODE_HOME && event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) homeAsChosenNow();
+        if (appReturn != null && event.getKeyCode() == KeyEvent.KEYCODE_HOME && !homeLongPressHome && homeOurs()) {
             if (event.getAction() == KeyEvent.ACTION_DOWN) {
                 if (event.getRepeatCount() == 0) {
                     homeHeldOpened = false;
@@ -611,7 +727,8 @@ public class HomeKeyService extends AccessibilityService {
             redirectHomeKey(event);
             return false;
         }
-        if (event.getKeyCode() != KeyEvent.KEYCODE_ALL_APPS) return false;
+        // Some remotes' Home or Apps button. The TV's own home screen has it again where Home is its own.
+        if (event.getKeyCode() != KeyEvent.KEYCODE_ALL_APPS || homeLeft) return false;
         if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) openHome();
         return true;
     }
@@ -647,7 +764,7 @@ public class HomeKeyService extends AccessibilityService {
         }
         // stock_home_redirect: the firmware turned the stock launcher back on and its home screen came up.
         CharSequence cls = event.getClassName();
-        if (!stockHome.isEmpty() && cls != null && stockHome.contains(cls.toString())) openHome();
+        if (!stockHome.isEmpty() && cls != null && stockHome.contains(cls.toString()) && !SetupActivity.homePressed(this)) openHome();
     }
 
     /** How long power_on_home stays armed after the screen turns on without a reboot. */
@@ -699,6 +816,7 @@ public class HomeKeyService extends AccessibilityService {
         String before = frontActivity;
         frontActivity = pkg.toString();
         if (shelf != null) shelf.frontChanged(frontActivity);
+        if (kids != null) kids.frontChanged(frontActivity);
         if (!frontActivity.equals(getPackageName()) && isLaunchable(frontActivity)) {
             AppSwitcher.used(frontActivity);
             if (!frontActivity.equals(before)) appVolumeFor(frontActivity);
@@ -724,7 +842,7 @@ public class HomeKeyService extends AccessibilityService {
      */
     private void homePressed() {
         final String app = frontActivity;
-        if (shelf != null && !shelf.isOpen() && !app.isEmpty() && !app.equals(getPackageName())) {
+        if (shelf != null && !shelf.isOpen() && !app.isEmpty() && !app.equals(getPackageName()) && !Spoken.on(this)) {
             MediaController playing = playingIn(app);
             if (playing != null) {
                 MediaMetadata md = playing.getMetadata();
@@ -752,7 +870,7 @@ public class HomeKeyService extends AccessibilityService {
 
     private void homePressedNow() {
         final String app = frontActivity;
-        if (app.isEmpty() || app.equals(getPackageName()) || !isLaunchable(app)) {
+        if (app.isEmpty() || app.equals(getPackageName()) || app.equals(stockHomePackage) || !isLaunchable(app)) {
             openHome();
             return;
         }
@@ -876,12 +994,12 @@ public class HomeKeyService extends AccessibilityService {
 
     private void showSwitcher(String front) {
         // Nothing in it yet: the press counts as an ordinary Home press once it is let go.
-        if (switcher == null || !switcher.open(front)) {
+        if (switcher == null || Spoken.on(this) || !switcher.open(front)) {
             homeHeldOpened = false;
             return;
         }
         long free = MemoryClear.freeMb(this);
-        if (free > 0) switcher.setStatus(free + " MB free");
+        if (free > 0) switcher.setStatus(Words.t("{n} MB free", "n", free));
     }
 
     /**
@@ -901,17 +1019,26 @@ public class HomeKeyService extends AccessibilityService {
             case "home": code = KeyEvent.KEYCODE_HOME; break;
             case "settings":
                 // The phone's Settings key does what the remote's does: the Control Center, or closes it.
+                if (kids != null && kids.isUp()) return true;
                 if (controlCenter == null) return false;
                 if (controlCenter.isActive()) controlCenter.close();
                 else controlCenter.open();
                 return true;
             case "recents":
+                if (kids != null && kids.isUp()) return true;
                 if (switcher == null) return false;
                 if (!switcher.isOpen()) openSwitcher();
                 return true;
             default:
                 return false;
         }
+        if (kids != null && kids.isUp()) {
+            long now = SystemClock.uptimeMillis();
+            for (int action : new int[] {KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP}) kids.onKey(new KeyEvent(now, now, action, code, 0));
+            return true;
+        }
+        // The guide on the TV asks for Home, and the phone is a remote like the other.
+        if (code == KeyEvent.KEYCODE_HOME && SetupActivity.waitsForHome()) return SetupActivity.homePressed(this);
         if (controlCenter != null && controlCenter.isActive()) {
             long now = SystemClock.uptimeMillis();
             for (int action : new int[] {KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP}) {
@@ -938,7 +1065,7 @@ public class HomeKeyService extends AccessibilityService {
             }
             return true;
         }
-        if (code == KeyEvent.KEYCODE_HOME && appReturn != null && stockHome.isEmpty()) {
+        if (code == KeyEvent.KEYCODE_HOME && appReturn != null && homeOurs()) {
             homePressed();
             return true;
         }
@@ -954,7 +1081,7 @@ public class HomeKeyService extends AccessibilityService {
         memoryClear.clear(apps, new MemoryClear.Listener() {
             @Override
             public void onProgress(int done, int total, String label) {
-                if (switcher != null) switcher.clearing("Closing " + label + "   " + done + " of " + total);
+                if (switcher != null) switcher.clearing(Words.t("Closing {app}", "app", label) + "   " + done + "/" + total);
             }
 
             @Override
@@ -964,7 +1091,7 @@ public class HomeKeyService extends AccessibilityService {
                 openHome();
                 if (island != null) {
                     island.show(new TvIsland.Event("ram", Words.mark("Memory cleared"), Words.n(closed, "{n} app closed", "{n} apps closed")
-                            + (freeMb > 0 ? "   ·   " + freeMb + " MB free" : ""), 0xFF4BE3A0, TvIsland.ICON_NONE, null, null, 3000L));
+                            + (freeMb > 0 ? "   ·   " + Words.t("{n} MB free", "n", freeMb) : ""), 0xFF4BE3A0, TvIsland.ICON_NONE, null, null, 3000L));
                 }
             }
         });
@@ -1011,6 +1138,122 @@ public class HomeKeyService extends AccessibilityService {
         clearAll();
     }
 
+    // ---------------------------------------------------------------- what the phone asks of the helper (PhoneDesk)
+
+    /** "now" on the screen, "wake" when the TV wakes, "quiet" only among the notifications. Main thread. */
+    String deskMessage(String from, String text) {
+        PowerManager pm = getSystemService(PowerManager.class);
+        if (island == null || pm == null || !pm.isInteractive()) {
+            messagesWaiting.add(new String[]{from, text});
+            while (messagesWaiting.size() > MESSAGES_KEPT) messagesWaiting.removeFirst();
+            return "wake";
+        }
+        showMessage(from, text);
+        return TvIsland.quiet ? "quiet" : "now";
+    }
+
+    private void showMessage(String from, String text) {
+        // Each has a key of its own: two messages wait for each other instead of one taking the other's place.
+        island.show(TvIsland.Event.message("msg:" + messageNumber++, from.isEmpty() ? Words.mark("Message") : from, text));
+        Spoken.say(this, from + " " + text);
+        if (!TvIsland.quiet) Chime.ring();
+    }
+
+    private void showWaitingMessages() {
+        while (island != null && !messagesWaiting.isEmpty()) {
+            String[] message = messagesWaiting.removeFirst();
+            showMessage(message[0], message[1]);
+        }
+    }
+
+    /** The timer from the phone: said on the TV too, so that nobody watching is surprised. */
+    void deskSleepIn(int minutes) {
+        boolean ran = ccSleepLeftMs() > 0L;
+        ccSleepIn(minutes);
+        if (island == null || minutes == 0 && !ran) return;
+        island.show(new TvIsland.Event("cc-sleep", minutes == 0 ? Words.mark("The TV stays on") : "The TV sleeps in " + minutes + " min",
+                Words.mark("Sleep timer"), 0xFFFF9F0A, TvIsland.ICON_NONE, null, null, 4000L));
+    }
+
+    KidsGuard deskKids() {
+        return kids;
+    }
+
+    /** What Kids' time asks of the helper. */
+    private final class KidsHost implements KidsGuard.Host {
+        @Override
+        public boolean awake() {
+            PowerManager pm = getSystemService(PowerManager.class);
+            return pm != null && pm.isInteractive();
+        }
+
+        @Override
+        public String front() {
+            return frontActivity;
+        }
+
+        @Override
+        public void home() {
+            openHome();
+        }
+
+        @Override
+        public void off() {
+            performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN);
+        }
+
+        @Override
+        public void pause() {
+            pausedForKids.clear();
+            MediaSessionManager sessions = getSystemService(MediaSessionManager.class);
+            if (sessions == null) return;
+            try {
+                for (MediaController one : sessions.getActiveSessions(new ComponentName(HomeKeyService.this, GuardRevival.class))) {
+                    PlaybackState state = one.getPlaybackState();
+                    if (state == null || state.getState() != PlaybackState.STATE_PLAYING && state.getState() != PlaybackState.STATE_BUFFERING) continue;
+                    one.getTransportControls().pause();
+                    pausedForKids.add(one);
+                }
+            } catch (SecurityException noListener) {
+                // Without the notification listener's grant nobody can be asked: Home then covers whatever goes on.
+            }
+        }
+
+        @Override
+        public void resume() {
+            for (MediaController one : pausedForKids) one.getTransportControls().play();
+            pausedForKids.clear();
+        }
+
+        @Override
+        public boolean sounding() {
+            android.media.AudioManager audio = getSystemService(android.media.AudioManager.class);
+            return audio != null && audio.isMusicActive();
+        }
+
+        @Override
+        public boolean busy() {
+            return memoryClear != null && memoryClear.running();
+        }
+
+        @Override
+        public void say(String title, String detail) {
+            if (island == null) return;
+            island.show(new TvIsland.Event("kids", title, detail, 0xFFE9B3FF, TvIsland.ICON_NONE, null, null, 5000L));
+        }
+    }
+
+    /** The apps left open behind, newest first, as Clear all would close them. */
+    List<String> deskOpenApps() {
+        List<String> out = new ArrayList<>(AppSwitcher.recent());
+        out.remove(getPackageName());
+        return out;
+    }
+
+    boolean deskClearing() {
+        return memoryClear != null && memoryClear.running();
+    }
+
     void ccSleepNow() {
         performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN);
     }
@@ -1035,9 +1278,16 @@ public class HomeKeyService extends AccessibilityService {
         return cloud == null ? null : cloud.linkedNow() ? Words.mark("Linked") : Words.mark("Not linked");
     }
 
+    /** Every phone off this TV: the ones paired on the Wi-Fi, and the account it is linked to. */
+    void ccForgetPhones() {
+        if (portal != null) portal.forgetPhones();
+        if (cloud != null) cloud.forget();
+    }
+
     String ccWeatherLine() {
         String weather = Weather.text();
-        return weather.isEmpty() ? Words.mark("Family room") : weather + " · Family room";
+        String name = TvName.of(this);
+        return weather.isEmpty() ? name : weather + " · " + name;
     }
 
     void ccSleepIn(int minutes) {

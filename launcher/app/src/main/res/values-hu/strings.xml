@@ -73,7 +73,7 @@
     <string name="enable">Engedélyezés</string>
     <string name="input_key_service_description">Megnyitja a bemenetváltót, ha megnyomod a távirányító Bemenet gombját.</string>
     <string name="home_key_name">Kezdőképernyő gomb</string>
-    <string name="home_key_description">A távirányító Kezdőképernyő gombja ezt az indítót nyitja meg.</string>
+    <string name="home_key_description">Megnyitja az Orbitot, amikor megnyomod a Kezdőképernyő gombot, és amikor megjelenik a tévé saját kezdőképernyője, valamint lehetővé teszi, hogy az ezzel a tévével párosított telefonok a távirányítói legyenek: gombokat nyomnak meg, mozgatják a kurzort és gépelnek. Ehhez látja, melyik gombot nyomod meg a távirányítón, melyik alkalmazás van megnyitva, valamint a képernyőn lévő gombokat és szövegmezőket. Visszaállítja minden alkalmazásban azt a hangerőt, amelyet ott legutóbb beállítottál, eltakarja a képernyőt, amikor letelik a Gyerekidő, elaltatja a tévét, amikor lejár az Elalváskapcsolód, bezárja az alkalmazásokat, amikor megnyomod az Összes törlése gombot, és képernyőképeket készít a legutóbbi alkalmazásokhoz, az Orbit saját paneljeihez, valamint, amíg a telefonodon meg van nyitva a Segítség, annak a telefonnak.</string>
     <string name="card_prompt_title">Új kártya innen: %1$s</string>
     <string name="card_prompt_body">%1$s kártyát jeleníthet meg a kezdőképernyőn. Ha elrejted, az alkalmazás szokásos csempéje változatlan marad.</string>
     <string name="card_prompt_names">A kártya neve: „%1$s”. Az alkalmazás: „%2$s”.</string>
