@@ -391,6 +391,8 @@ final class KidsGuard implements KidsLock.Host {
             if (to >= 0) rules.nightTo = to;
         }
         if (body.has("apps")) {
+            // Orbit Home itself is never locked. From afar a list with nothing else in it is how the phone says "none": the
+            // database in between keeps no empty list (phone/app/lib/cloud/cloud_tv.dart).
             JSONArray apps = body.getJSONArray("apps");
             Set<String> chosen = new HashSet<>();
             for (int i = 0; i < apps.length() && i < 200; i++) if (!context.getPackageName().equals(apps.optString(i))) chosen.add(apps.optString(i));

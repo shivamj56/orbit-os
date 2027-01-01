@@ -84,7 +84,8 @@ class FakeCloudDb implements CloudDb {
       }
       return out.isEmpty ? null : out;
     }
-    if (value is List) return [for (final v in value) _resolve(v)];
+    // Like the real one, which keeps no empty list either.
+    if (value is List) return value.isEmpty ? null : [for (final v in value) _resolve(v)];
     return value;
   }
 

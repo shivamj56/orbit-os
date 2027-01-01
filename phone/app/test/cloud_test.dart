@@ -152,6 +152,54 @@ void main() {
       tv.close();
     });
 
+    test('empty lists and nulls, which the database does not keep, get to the TV and back', () async {
+      final rig = CloudRig().started();
+      final tv = await rig.linkedTv();
+      tv.answer = (path, body) => switch (path) {
+        '/api/cricket' => {'ok': true, 'teams': <Object?>[], 'matches': <Object?>[], 'source': 'ESPNcricinfo'},
+        '/api/kids' => {
+          'ok': true,
+          'active': true,
+          'left': null,
+          'over': null,
+          'session': null,
+          'apps': <Object?>[],
+          'forgetAt': null,
+        },
+        '/api/care' => {'ok': true, 'open': <Object?>[], 'clearing': false},
+        _ => <Object?>[],
+      };
+
+      final cricket = await rig.cloud.command('/api/cricket', {'teams': <Object?>[]});
+      expect(tv.commands.last['body'], {
+        'teams': [''],
+      }, reason: 'the TV drops a team without a name (CricketFeed.teams): none is followed');
+      expect(cricket, containsPair('teams', isEmpty));
+      expect(cricket, containsPair('matches', isEmpty));
+
+      final kids = await rig.cloud.command('/api/kids', {'pin': '1234', 'apps': <Object?>[]});
+      expect(tv.commands.last['body'], {
+        'pin': '1234',
+        'apps': ['dev.shiv.orbit.home'],
+      }, reason: 'the TV never locks Orbit Home (KidsGuard.apply): no app is locked');
+      expect(kids, containsPair('apps', isEmpty));
+      for (final key in ['left', 'over', 'session', 'forgetAt']) {
+        expect(kids, containsPair(key, null));
+      }
+
+      expect(await rig.cloud.command('/api/care', const {}), containsPair('open', isEmpty));
+      expect(await rig.cloud.command('/api/apps', const {}), isEmpty);
+      expect(
+        CloudTv.databaseBody('/api/kids', {
+          'apps': ['com.example.films'],
+        }),
+        {
+          'apps': ['com.example.films'],
+        },
+      );
+      tv.close();
+    });
+
     test('a TV that does not answer: "not answering", and the command is taken back', () async {
       final rig = CloudRig().started();
       final tv = await rig.linkedTv();

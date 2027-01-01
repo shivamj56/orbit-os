@@ -319,7 +319,11 @@ class CloudTv {
     var waitLate = false;
     try {
       await _db
-          .set('orbit/$uid/cmd/$id', {'path': path, if (body.isNotEmpty) 'body': body, 'at': kServerTimestamp})
+          .set('orbit/$uid/cmd/$id', {
+            'path': path,
+            if (body.isNotEmpty) 'body': databaseBody(path, body),
+            'at': kServerTimestamp,
+          })
           .timeout(timings.answer);
       final left = timings.answer - clock.elapsed;
       final res = await answer.future.timeout(left.isNegative ? Duration.zero : left);
@@ -399,8 +403,27 @@ class CloudTv {
     final body = answer['body'];
     if (code < 200 || code > 299) throw OpError(code, TvClient.errorText(code, body));
     if (path == '/api/state' && body is Map<String, Object?>) return wifiShapedState(body);
-    return body;
+    if (path == '/api/apps' && body == null) return const <Object?>[];
+    final missing = _notKept[path];
+    return missing != null && body is Map<String, Object?> ? {...missing, ...body} : body;
   }
+
+  /// What these answers hold and the database does not keep: empty lists, and nulls. The page counts on both.
+  static const Map<String, Map<String, Object?>> _notKept = {
+    '/api/kids': {'left': null, 'over': null, 'session': null, 'forgetAt': null, 'apps': <Object?>[]},
+    '/api/cricket': {'teams': <Object?>[], 'matches': <Object?>[]},
+    '/api/care': {'open': <Object?>[]},
+  };
+
+  /// [body] as the database can carry it. It keeps no empty list: "no team" would reach the TV as nothing asked, and
+  /// change nothing. So an empty list goes out with the one entry that every Orbit Home leaves out of such a list: a team
+  /// without a name, and among the locked apps Orbit Home itself.
+  static Map<String, Object?> databaseBody(String path, Map<String, Object?> body) => {
+    for (final e in body.entries)
+      e.key: e.value is List && (e.value! as List).isEmpty
+          ? [path == '/api/kids' ? 'dev.shiv.orbit.home' : '']
+          : e.value,
+  };
 
   /// `tv/state` (or a state answer) in the Wi-Fi shape: `ok:true`, and the fields the database cannot keep as null
   /// (it drops nulls) back as null.

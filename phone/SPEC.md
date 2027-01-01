@@ -156,6 +156,10 @@ Firebase uid, the same on phone and TV); only that user can read or write it.
 | `/orbit/{uid}/res/{pushId}` | TV | `{"status":200,"body":<the door's JSON answer>}`; `/api/icon` answers `{"png":"<base64>"}`; the phone reads it once and deletes it |
 | `/orbit/{uid}/tv/unlink` | phone | `true` → the TV signs out and goes back to showing a link code; the TV deletes the key |
 
+The database keeps neither a null nor an empty list. The phone puts both back into the answers whose page counts on them
+(Kids' time, the cricket score, the TV's care, the apps; `CloudTv.unwrapAnswer`). The other way, an empty list goes out with the one
+entry that every Orbit Home leaves out of it: `{"teams":[""]}` for no team, `{"apps":["dev.shiv.orbit.home"]}` for no locked app.
+
 The TV acts only on commands that arrive while its stream is open (a command already waiting when it connects is stale:
 it is deleted unanswered), in pushId order, and deletes each command after answering it. A command gets no answer if
 the TV is asleep: the phone gives up after 8 s ("The TV is not answering").
