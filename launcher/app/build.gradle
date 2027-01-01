@@ -20,8 +20,8 @@ android {
         applicationId providers.gradleProperty('launcherApplicationId').getOrElse('dev.shiv.orbit.home')
         minSdk 26
         targetSdk 34
-        versionCode 17
-        versionName '3.7.1'
+        versionCode 18
+        versionName '3.7.2'
     }
 
     signingConfigs {

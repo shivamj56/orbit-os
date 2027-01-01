@@ -1432,15 +1432,25 @@ final class ControlCenter extends View {
             if (it.icon != 0) drawIcon(c, it.icon, x + 13f, mid, 22f, it.type == NOTE ? 0xFF64D2FF : 0xADFFFFFF, a);
             float tx = it.icon != 0 ? x + 40f : x;
             float maxW = ctw - (tx - left) - 90f;
+            // A value at the end is as wide as its word: what stands before it ends where that begins.
+            if (it.type == CYCLE && it.values != null) {
+                maxW = Math.min(maxW, left + ctw - 28f - (chipText.measureText(Words.tm(it.values[it.index])) + 28f) - 14f - tx);
+            }
             if (it.type == INFO) {
                 boolean below = it.sub != null && !it.sub.isEmpty();
-                drawText(c, ellipsize(it.label, sub, ctw - 56f), x, below ? mid - 3f : mid + 5f, sub, a);
-                if (below) drawText(c, ellipsize(it.sub, small, ctw - 56f), x, mid + 15f, small, a);
+                drawFit(c, it.label, x, below ? mid - 3f : mid + 5f, ctw - 56f, sub, a);
+                if (below) drawFit(c, it.sub, x, mid + 15f, ctw - 56f, small, a);
                 continue;
             }
             boolean two = it.sub != null && !it.sub.isEmpty();
-            drawText(c, ellipsize(it.label, item, maxW), tx, two ? mid - 2f : mid + 6f, item, a);
-            if (two) drawText(c, ellipsize(it.sub, small, maxW), tx, mid + 16f, small, a);
+            if (it.type == NOTE) {
+                // Somebody else's words, of any length: their beginning, in the usual size.
+                drawText(c, ellipsize(it.label, item, maxW), tx, two ? mid - 2f : mid + 6f, item, a);
+                if (two) drawText(c, ellipsize(it.sub, small, maxW), tx, mid + 16f, small, a);
+            } else {
+                drawFit(c, it.label, tx, two ? mid - 2f : mid + 6f, maxW, item, a);
+                if (two) drawFit(c, it.sub, tx, mid + 16f, maxW, small, a);
+            }
             float rx = left + ctw - 28f;
             if (it.type == RADIO && it.on) {
                 fill.setColor(0xFF0A84FF);
@@ -2785,9 +2795,15 @@ final class ControlCenter extends View {
 
     /** A name in its own room: many languages' words are longer than English ones, and are drawn smaller, not over what is beside them. */
     private static void drawFit(Canvas c, String s, float x, float y, float room, TextPaint p, float a) {
+        if (s == null || s.isEmpty()) return;
         String words = Words.tm(s);
         float size = p.getTextSize(), wide = p.measureText(words);
-        if (wide > room) p.setTextSize(Math.max(size * 0.7f, size * room / wide));
+        if (wide > room) {
+            float least = size * 0.7f, now = Math.max(least, size * room / wide);
+            p.setTextSize(now);
+            // Letters do not get narrower quite as evenly as smaller: a hair less, or the last word goes for one point.
+            while (now > least && p.measureText(words) > room) p.setTextSize(now = Math.max(least, now - 0.1f));
+        }
         drawText(c, ellipsize(words, p, room), x, y, p, a);
         p.setTextSize(size);
     }
