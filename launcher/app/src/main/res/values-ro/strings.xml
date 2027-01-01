@@ -106,14 +106,14 @@
     <string name="reorder_not_saved">Noua ordine nu a putut fi salvată</string>
     <string name="app_library">Biblioteca de aplicații</string>
     <string name="library_empty">Nu s-a găsit nicio aplicație care se poate lansa</string>
-    <string name="library_on_home">În Pornire</string>
-    <string name="library_add_home">Adaugă în Pornire</string>
-    <string name="library_remove_shortcut">Elimină din Pornire</string>
+    <string name="library_on_home">Pe ecranul de pornire</string>
+    <string name="library_add_home">Adaugă pe ecranul de pornire</string>
+    <string name="library_remove_shortcut">Elimină de pe ecranul de pornire</string>
     <string name="library_open">Deschide</string>
     <string name="library_app_info">Informații despre aplicație</string>
     <string name="library_save_failed">Comanda rapidă nu a putut fi salvată</string>
-    <string name="library_recent">Nou · Adaugă în Pornire</string>
-    <string name="library_hint_add">Apasă pentru a adăuga în Pornire · Ține apăsat pentru opțiuni</string>
+    <string name="library_recent">Nou · Adaugă pe ecranul de pornire</string>
+    <string name="library_hint_add">Apasă pentru a adăuga pe ecranul de pornire · Ține apăsat pentru opțiuni</string>
     <string name="library_hint_open">Apasă pentru a deschide · Ține apăsat pentru opțiuni</string>
     <string name="greeting_with_name">%1$s, %2$s</string>
     <string name="race_kicker">Etapa %1$d · %2$s · %3$s</string>
@@ -150,7 +150,7 @@
         <item quantity="other">%1$d de aplicații</item>
     </plurals>
     <string name="trial_pill">Încerci Orbit · mai sunt %1$s</string>
-    <string name="trial_pill_hint">Pornire te readuce la televizorul tău</string>
+    <string name="trial_pill_hint">Butonul Ecran de pornire te readuce la televizorul tău</string>
     <string name="trial_end_title">Asta a fost Orbit OS</string>
     <string name="trial_end_body">Televizorul tău revine acum la propriul ecran de pornire. Orbit nu a schimbat nimic pe el: Orbit Home rămâne doar ca aplicație până alegi tu.</string>
     <string name="trial_end_next">Ca să păstrezi Orbit, alege Configurează Orbit OS în aplicația Orbit de pe telefon. Ca să-l scoți, alege acolo Elimină Orbit.</string>

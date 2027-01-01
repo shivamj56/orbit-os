@@ -149,7 +149,7 @@
         <item quantity="other">%1$d апликации</item>
     </plurals>
     <string name="trial_pill">Проба на Orbit · преостанува %1$s</string>
-    <string name="trial_pill_hint">Home те враќа на телевизорот</string>
+    <string name="trial_pill_hint">„Почетна“ те враќа на телевизорот</string>
     <string name="trial_end_title">Тоа беше Orbit OS</string>
     <string name="trial_end_body">Твојот телевизор сега се враќа на својот почетен екран. Orbit ништо не промени на него: Orbit Home останува само како апликација додека не избереш.</string>
     <string name="trial_end_next">За да го задржиш Orbit, избери „Постави Orbit OS“ во апликацијата Orbit на телефонот. За да го отстраниш, избери таму „Отстрани Orbit“.</string>

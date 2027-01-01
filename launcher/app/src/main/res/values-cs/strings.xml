@@ -48,7 +48,7 @@
     <string name="enable">Zapnout</string>
     <string name="input_key_service_description">Po stisknutí tlačítka Input na ovladači otevře výběr vstupu.</string>
     <string name="home_key_name">Tlačítko Domů</string>
-    <string name="home_key_description">Otevírá Orbit, když stisknete Domů a když se objeví původní domovská obrazovka televize, a umožňuje, aby telefony, které spárujete s touto televizí, byly jejím ovladačem: mačkají tlačítka, posouvají kurzor a píšou. K tomu vidí, která tlačítka na ovladači mačkáte, která aplikace je otevřená, a také tlačítka a textová pole na obrazovce. Vrací každé aplikaci hlasitost, kterou jste v ní naposledy nastavili, zakrývá obrazovku, když skončí Čas pro děti, uspává televizi, když doběhne váš časovač vypnutí, zavírá aplikace, když stisknete Vymazat vše, a pořizuje snímky obrazovky pro nedávné aplikace, pro vlastní panely Orbit a, dokud je ve vašem telefonu otevřená Nápověda, pro tento telefon.</string>
+    <string name="home_key_description">Otevírá Orbit, když stisknete Domů a když se objeví původní domovská obrazovka televize, a umožňuje, aby telefony, které spárujete s touto televizí, byly jejím ovladačem: mačkají tlačítka, posouvají kurzor a píšou. K tomu vidí, která tlačítka na ovladači mačkáte, která aplikace je otevřená, a také tlačítka a textová pole na obrazovce. Vrací každé aplikaci hlasitost, kterou jste v ní naposledy nastavili, zakrývá obrazovku, když skončí Čas pro děti, uspává televizi, když doběhne váš časovač vypnutí, zavírá aplikace, když stisknete Vymazat vše, a pořizuje snímky obrazovky pro nedávné aplikace, pro vlastní panely Orbit a, dokud je ve vašem telefonu otevřená Pomoc, pro tento telefon.</string>
     <string name="card_prompt_title">Nová karta z aplikace %1$s</string>
     <string name="card_prompt_body">Aplikace %1$s může na domovské obrazovce zobrazit kartu. Když ji necháte skrytou, běžná dlaždice aplikace zůstane beze změny.</string>
     <string name="card_prompt_names">Karta se jmenuje „%1$s“. Aplikace se jmenuje „%2$s“.</string>
@@ -151,7 +151,7 @@
     <string name="race_countdown_hours">%1$d h %2$d min</string>
     <string name="race_countdown_days">%1$d d %2$d h</string>
     <string name="trial_pill">Zkouška Orbit · zbývá %1$s</string>
-    <string name="trial_pill_hint">Tlačítko Home vás vrátí k televizi</string>
+    <string name="trial_pill_hint">Tlačítko Domů vás vrátí k televizi</string>
     <string name="trial_end_title">To byl Orbit OS</string>
     <string name="trial_end_body">Vaše televize se nyní vrací na svou vlastní domovskou obrazovku. Orbit na ní nic nezměnil: Orbit Home zůstává jen jako aplikace, dokud nerozhodnete.</string>
     <string name="trial_end_next">Chcete-li Orbit ponechat, zvolte v aplikaci Orbit v telefonu Nastavit Orbit OS. Chcete-li ho odebrat, zvolte tam Odebrat Orbit.</string>

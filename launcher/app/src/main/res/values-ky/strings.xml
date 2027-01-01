@@ -45,8 +45,8 @@
     <string name="vpn_off">VPN өчүк</string>
     <string name="home_settings">Демейки башкы экранды тандоо</string>
     <string name="home_settings_help">Orbit OS\'ту Башкы бет катары колдонбоо үчүн баштапкы башкы экранды, же кайра алмаштыруу үчүн Orbit OS\'ту тандаңыз. Баштапкы лаунчер күйүк болушу жана сыналгыда башкы экран тандагыч болушу керек; ал өчүрүлгөн болсо, адегенде калыбына келтирүү скриптин колдонуңуз.</string>
-    <string name="launcher_settings">Лаунчер жөндөөлөрү</string>
-    <string name="native_settings">Баштапкы жөндөөлөр</string>
+    <string name="launcher_settings">Лаунчер параметрлери</string>
+    <string name="native_settings">Баштапкы параметрлер</string>
     <string name="columns_label">Катардагы колдонмолор</string>
     <string name="rows_below_dock_label">Док астындагы катарлар</string>
     <string name="dock_opacity_label">Док тилкесинин тунуксуздугу</string>

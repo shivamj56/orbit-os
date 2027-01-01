@@ -3,7 +3,7 @@
     <string name="guide_paid_opens">OK отвора %1$s</string>
     <string name="guide_watch_now">OK за да гледаш сега</string>
     <string name="guide_connecting">Се поврзува…</string>
-    <string name="guide_slow">Сè уште се поврзува, каналот е бавен во моментов</string>
+    <string name="guide_slow">Сѐ уште се поврзува, каналот е бавен во моментов</string>
     <string name="guide_off_air_now">Моментално не е во живо.  ▲ ▼ друг канал</string>
     <string name="guide_offline">Телевизорот не е на мрежа. Провери го Wi-Fi</string>
     <string name="guide_paused">На пауза.  OK или ▶ те враќа во живо</string>
