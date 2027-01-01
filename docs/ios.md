@@ -9,7 +9,7 @@ why, is in [phone/SPEC.md](../phone/SPEC.md), "Orbit on iPhone" and "Sign in wit
 | Bundle id | `dev.shiv.orbit` (the same as the Android package) |
 | Devices | iPhone only, portrait, iOS 15 or later |
 | Apple team | `Z8Q945V7W2`, the company's Apple Developer account: the App Store shows the company's legal name as the seller |
-| Version | `version:` in `phone/app/pubspec.yaml`, `1.8.0+14` = CFBundleShortVersionString 1.8.0, CFBundleVersion 14 (in the store's review: 1.7.0, 13) |
+| Version | `version:` in `phone/app/pubspec.yaml`, `1.8.1+15` = CFBundleShortVersionString 1.8.1, CFBundleVersion 15 (in the store's review: 1.7.0, 13) |
 | Sign-in | Sign in with Apple and Google, the same size, Apple first (App Store Guideline 4.8) |
 
 ## Where it stands (30 December 2026)

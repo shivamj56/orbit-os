@@ -45,7 +45,7 @@ import {
 import { mark, t } from "../i18n";
 
 /** The app's own version, for the backups it makes (phone/app/pubspec.yaml). */
-export const APP_VERSION = "1.8.0";
+export const APP_VERSION = "1.8.1";
 
 export type SetupStep =
   | "welcome"
