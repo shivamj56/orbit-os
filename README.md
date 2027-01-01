@@ -31,7 +31,7 @@ It runs on top of Google TV: no root, no unlocked bootloader, no factory reset. 
 never uninstalled, and one tap of Undo brings the TV back the way it was.
 
 Orbit OS is open source, under the GNU General Public License v3.0 or later. It is made in India by
-[Shivam Anil Jha](https://shivamjha.dev/).
+[Shivam Anil Jha](https://shivamjha.dev/), founder of [Bills](https://bills.shivamjha.dev), a free bill reminder for Android.
 
 <p align="center">
   <img alt="The same Google TV before Orbit and after; the ad on the stock home is blurred" src="docs/assets/before-after.gif" width="400">
